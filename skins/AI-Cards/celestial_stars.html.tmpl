@@ -1,0 +1,92 @@
+#errorCatcher Echo
+#encoding UTF-8
+## Celestial: Stars (sky dome, bright-star and planet positions, meteor shower)
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  #include "includes/head.inc"
+  <title>$Extras.station_name &mdash; Celestial: Stars</title>
+  <meta name="description" content="All-sky dome, bright stars, planets, and meteor shower radiant for $station.location.">
+</head>
+<body>
+  #set global $active_nav = 'celestial'
+  #set global $celestial_tab = 'stars'
+  #include "includes/header.inc"
+
+  <main class="page">
+    <div class="page-inner">
+      <section class="page-hero">
+        <p class="eyebrow">Celestial &middot; Stars &amp; Deep Sky</p>
+        <h1 class="page-title">Stars</h1>
+        <p class="page-subtitle">An all-sky dome looking down from zenith, plus bright stars visible from $station.location</p>
+        <div class="page-kicker">
+          <span class="issued-pill">Station sky: <strong>$station.latitude_f, $station.longitude_f</strong></span>
+          <span>Source: <strong>WeeWX Almanac (weewx-skyfield)</strong></span>
+        </div>
+      </section>
+
+      #include "includes/celestial_pills.inc"
+
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Upcoming sky events</h2>
+          <div class="card-meta">Countdowns update live</div>
+        </div>
+        <div class="cel-chips" id="cel-chips">
+          <p class="muted">Calculating upcoming sky events&hellip;</p>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Tonight's sky dome</h2>
+          <div class="cel-toggles">
+            <button type="button" class="cel-toggle is-on" id="cel-toggle-lines" aria-pressed="true">Constellations</button>
+            <button type="button" class="cel-toggle is-on" id="cel-toggle-labels" aria-pressed="true">Labels</button>
+            <span class="card-meta">Zenith at center, horizon at the rim</span>
+          </div>
+        </div>
+        <figure class="cel-figure">
+          <div class="cel-svg-wrap">
+            <svg id="cel-dome" class="cel-svg" viewBox="0 0 1100 820" role="img" aria-label="All-sky dome of stars, constellation figures, planets, and satellites"></svg>
+          </div>
+          <figcaption class="cel-readout" id="cel-dome-readout" aria-live="polite"><span class="muted">Hover or tap a mark for details</span></figcaption>
+        </figure>
+        <div class="cel-legend" style="margin-top: 10px;">
+          <span><i class="cel-dot" style="background: var(--cel-star);"></i> Hipparcos star (mag &le; 4.6)</span>
+          <span><i class="cel-dot" style="background: var(--cel-sun);"></i> Sun / Moon / Planet</span>
+          <span><i class="cel-dot" style="background: var(--cel-brass);"></i> Satellite / comet</span>
+          <span><i class="cel-line-key"></i> Constellation figure</span>
+          <span>Dashed circles: 30° and 60° altitude</span>
+        </div>
+        <p class="card-footnote muted">Star coordinates from the Hipparcos Catalog (J2000); constellation figures adapted from Stellarium's modern sky culture (CC BY-SA 4.0), courtesy of <code>weewx-skyfield</code>.</p>
+      </section>
+
+      <section class="grid grid-celestial-pair">
+        <article class="card">
+          <div class="card-header">
+            <h2 class="card-title">Next meteor shower</h2>
+            <div class="card-meta">Peak &amp; radiant</div>
+          </div>
+          <div id="cel-shower"><p class="muted">Loading meteor shower data&hellip;</p></div>
+          <p class="card-footnote muted">The zenithal hourly rate assumes a dark, moonless sky with the radiant overhead; actual counts are usually lower.</p>
+        </article>
+        <article class="card">
+          <div class="card-header">
+            <h2 class="card-title">Bright star catalog</h2>
+            <div class="card-meta">Ten brightest named stars</div>
+          </div>
+          <div class="cel-table-wrap" id="cel-star-table">
+            <p class="muted">Loading bright star ephemeris&hellip;</p>
+          </div>
+          <p class="card-footnote muted">Rise, transit, and set times are local clock times for $station.latitude_f, $station.longitude_f. Lower magnitude means a brighter star.</p>
+        </article>
+      </section>
+    </div>
+  </main>
+
+  <script id="AI-Cards-celestial-data" type="application/json">$ai_cards.celestial_json('stars', $almanac, $station.latitude_f, $station.longitude_f)</script>
+  <script src="js/celestial.js?v=$Extras.version"></script>
+  #include "includes/footer.inc"
+</body>
+</html>

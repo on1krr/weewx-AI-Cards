@@ -1,0 +1,192 @@
+#errorCatcher Echo
+#encoding UTF-8
+## Alerts page - active NWS watches/warnings/advisories from weewx-nws.
+#import time
+#set $checked = $time.strftime('%B %d, %Y at %I:%M %p')
+
+## Bind the list once: alerts() re-reads the database on every call.
+#set $nws_alerts = []
+#if $varExists('nwsforecast')
+  #try
+    #set $nws_alerts = $nwsforecast.ordered($nwsforecast.alerts())
+  #except
+    #try
+      #set $nws_alerts = $nwsforecast.alerts()
+    #except
+      #set $nws_alerts = []
+    #end try
+  #end try
+#end if
+#set $nws_alert_count = len($nws_alerts)
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  #include "includes/head.inc"
+  <title>$Extras.station_name &mdash; Alerts</title>
+  <meta name="description" content="Active National Weather Service alerts for $station.location.">
+</head>
+<body>
+  #set global $active_nav = 'alerts'
+  #include "includes/header.inc"
+  <main class="page">
+    <div class="page-inner">
+      <section class="page-hero">
+        <p class="eyebrow">National Weather Service &middot; $Extras.nws_lid_desc</p>
+        <h1 class="page-title">Alerts</h1>
+        <p class="page-subtitle">Active watches, warnings, and advisories for your area, from <code>weewx-nws</code>.</p>
+        <div class="page-kicker">
+          <span class="issued-pill">Zone <strong>$Extras.nws_lid</strong></span>
+          <span>Office: <strong>$Extras.nws_office</strong></span>
+          <span>Checked: <strong>$checked</strong></span>
+        </div>
+      </section>
+
+      #include "includes/forecast_pills.inc"
+
+      #if $nws_alert_count > 0
+        <section class="card">
+          <div class="card-header">
+            <h2 class="card-title">
+              #if $nws_alert_count == 1
+                1 active alert
+              #else
+                $nws_alert_count active alerts
+              #end if
+            </h2>
+            <div class="card-meta">$Extras.nws_lid_desc</div>
+          </div>
+
+          <div class="alerts-list">
+            #for $a in $nws_alerts
+              #set $sev = 'unknown'
+              #set $sev_label = 'Unknown'
+              #if $a.severity
+                #set $sev = str($a.severity).lower()
+                #set $sev_label = $a.severity
+              #end if
+              <article class="alert-card sev-$sev">
+                <div class="alert-badges">
+                  <span class="badge badge-sev">$sev_label</span>
+                  #if $a.urgency
+                    <span class="badge">$a.urgency urgency</span>
+                  #end if
+                  #if $a.certainty
+                    <span class="badge">$a.certainty</span>
+                  #end if
+                  #if $a.messageType and $a.messageType != 'Alert'
+                    <span class="badge">$a.messageType</span>
+                  #end if
+                </div>
+
+                <h3 class="alert-event">$a.event</h3>
+
+                #if $a.nwsHeadline
+                  <p class="alert-headline">$nwsforecast.nice_caps($a.nwsHeadline)</p>
+                #elif $a.headline
+                  <p class="alert-headline">$a.headline</p>
+                #end if
+
+                <div class="alert-times">
+                  #if $a.onset.raw is not None
+                    <span><strong>In effect:</strong> $a.onset</span>
+                    #if $a.ends.raw is not None
+                      <span><strong>Until:</strong> $a.ends</span>
+                    #else
+                      <span><strong>Until:</strong> further notice</span>
+                    #end if
+                  #else
+                    <span><strong>In effect:</strong> see NWS message</span>
+                  #end if
+                  <span><strong>Issued:</strong> $a.effective</span>
+                  <span><strong>Expires:</strong> $a.expires</span>
+                </div>
+
+                #if $a.areaDesc
+                  <div class="alert-section">
+                    <div class="alert-section-label">Areas affected</div>
+                    <p class="alert-text">$a.areaDesc</p>
+                  </div>
+                #end if
+
+                #if $a.response and $a.response != 'None'
+                  <div class="alert-section">
+                    <div class="alert-section-label">NWS recommends</div>
+                    <p class="alert-text">$a.response</p>
+                  </div>
+                #end if
+
+                #for $block in $nwsforecast.parse_description($a.description)
+                  #if $block.label
+                    <div class="alert-section">
+                      <div class="alert-section-label">$block.label</div>
+                  #else
+                    <div class="alert-section">
+                  #end if
+                  #for $p in $block.paragraphs
+                    <p class="alert-text">$p</p>
+                  #end for
+                  #if $block.bullets
+                    <ul class="alert-bullets">
+                    #for $b in $block.bullets
+                      <li>$b</li>
+                    #end for
+                    </ul>
+                  #end if
+                  </div>
+                #end for
+
+                #if $a.instructions
+                  <div class="alert-section alert-instructions">
+                    <div class="alert-section-label">What to do</div>
+                    <p class="alert-text">$a.instructions</p>
+                  </div>
+                #end if
+
+                <div class="alert-section alert-source">
+                  #if $a.senderName
+                    Issued by $a.senderName.
+                  #end if
+                  Verify at
+                  <a href="$Extras.nws_alerts_url" target="_blank" rel="noopener noreferrer">weather.gov</a>.
+                </div>
+              </article>
+            #end for
+          </div>
+        </section>
+      #else
+        <section class="card">
+          <div class="card-header">
+            <h2 class="card-title">For this area</h2>
+            <div class="card-meta">$Extras.nws_lid_desc</div>
+          </div>
+          <div class="empty-state">
+            <div class="empty-icon" aria-hidden="true">&#10003;</div>
+            <div class="empty-title">No active NWS alerts</div>
+            <p class="muted">The National Weather Service has no watches, warnings, or advisories in effect for $Extras.nws_lid_desc. Checked $checked.</p>
+          </div>
+          #if not $varExists('nwsforecast')
+            <p class="muted">The <code>weewx-nws</code> extension is not loaded in this report. Add <code>user.nws.NWSForecastVariables</code> to the report's <code>search_list_extensions</code>, configure <code>[NWS]</code>, then restart WeeWX.</p>
+          #end if
+        </section>
+      #end if
+
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Other official sources</h2>
+          <div class="card-meta">Useful during active weather</div>
+        </div>
+        <ul class="source-list">
+          <li><a href="https://forecast.weather.gov/MapClick.php?lat=$station.latitude_f&amp;lon=$station.longitude_f" target="_blank" rel="noopener noreferrer">NWS Point Forecast for $station.location (Lat $station.latitude_f, Lon $station.longitude_f)</a></li>
+          <li><a href="$Extras.nws_alerts_url" target="_blank" rel="noopener noreferrer">NWS official alerts for $Extras.nws_lid</a></li>
+          <li><a href="https://forecast.weather.gov/MapClick.php?zoneid=$Extras.nws_lid" target="_blank" rel="noopener noreferrer">NWS zone forecast page for $Extras.nws_lid ($Extras.nws_lid_desc)</a></li>
+          <li><a href="https://www.weather.gov/" target="_blank" rel="noopener noreferrer">National Weather Service (weather.gov)</a></li>
+        </ul>
+        <p class="card-footnote muted">For life-safety decisions, always rely on official National Weather Service alerts and local emergency guidance.</p>
+      </section>
+
+    </div>
+  </main>
+  #include "includes/footer.inc"
+</body>
+</html>

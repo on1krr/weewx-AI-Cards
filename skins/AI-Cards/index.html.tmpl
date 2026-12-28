@@ -1,0 +1,366 @@
+#errorCatcher Echo
+#encoding UTF-8
+## Home / current conditions page (NWS forecast and alerts via weewx-nws)
+#import time
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  #include "includes/head.inc"
+  <title>$Extras.station_name &mdash; Current Conditions</title>
+  <meta name="description" content="Current weather conditions for $station.location from $Extras.station_name.">
+</head>
+<body>
+  #set global $active_nav = 'home'
+  #include "includes/header.inc"
+
+  <main class="page">
+    <div class="page-inner">
+
+      <section class="page-hero">
+        <p class="eyebrow">Current conditions</p>
+        <h1 class="page-title">$station.location</h1>
+        <p class="page-subtitle">Live station observations and the latest NWS forecast (via weewx-nws).</p>
+      </section>
+
+      <section class="grid grid-current">
+        <article class="card card-primary">
+          <div class="card-header">
+            <h2 class="card-title">Now</h2>
+            <div class="card-meta">As of $current.dateTime</div>
+          </div>
+          <div class="current-hero">
+            <div class="current-temp">
+              <div class="current-temp-value">$current.outTemp</div>
+              <div class="current-temp-feels">
+                #if $varExists('current.heatindex') and $current.heatindex.raw is not None and $current.outTemp.raw is not None and $current.heatindex.raw > $current.outTemp.raw
+                  Feels like $current.heatindex
+                #else if $varExists('current.windchill') and $current.windchill.raw is not None and $current.outTemp.raw is not None and $current.windchill.raw < $current.outTemp.raw
+                  Feels like $current.windchill
+                #else
+                  Dew point $current.dewpoint
+                #end if
+              </div>
+            </div>
+            <div class="current-summary">
+              <div class="current-summary-label">Today</div>
+              <div class="current-summary-main">
+                High <span class="hi">$day.outTemp.max</span>
+                <span class="sep">/</span>
+                Low <span class="lo">$day.outTemp.min</span>
+              </div>
+              <div class="current-summary-sub">
+                Rain today $day.rain.sum &middot; Rain rate $current.rainRate
+              </div>
+            </div>
+          </div>
+
+          <div class="metrics-grid">
+            <div class="metric">
+              <div class="metric-label">Humidity</div>
+              <div class="metric-value">$current.outHumidity</div>
+            </div>
+            <div class="metric">
+              <div class="metric-label">Wind</div>
+              <div class="metric-value">$current.windSpeed <span class="metric-sub">$current.windDir.ordinal_compass</span></div>
+            </div>
+            <div class="metric">
+              <div class="metric-label">Gust</div>
+              <div class="metric-value">$current.windGust</div>
+            </div>
+            <div class="metric">
+              <div class="metric-label">Barometer</div>
+              <div class="metric-value">$current.barometer</div>
+            </div>
+            <div class="metric">
+              <div class="metric-label">Dew point</div>
+              <div class="metric-value">$current.dewpoint</div>
+            </div>
+            <div class="metric">
+              <div class="metric-label">Rain rate</div>
+              <div class="metric-value">$current.rainRate</div>
+            </div>
+            <div class="metric">
+              <div class="metric-label">Solar radiation</div>
+              <div class="metric-value">
+                #if $varExists('current.radiation') and $current.radiation.raw is not None
+                  $current.radiation
+                #else
+                  N/A
+                #end if
+              </div>
+            </div>
+            <div class="metric">
+              <div class="metric-label">UV index</div>
+              <div class="metric-value">
+                #if $varExists('current.UV') and $current.UV.raw is not None
+                  $current.UV
+                #else
+                  N/A
+                #end if
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h2 class="card-title">Today's observations</h2>
+            <div class="card-meta">Since midnight</div>
+          </div>
+          <table class="obs-table">
+            <tbody>
+              <tr><th>High temperature</th><td>$day.outTemp.max</td><td class="muted">$day.outTemp.maxtime</td></tr>
+              <tr><th>Low temperature</th><td>$day.outTemp.min</td><td class="muted">$day.outTemp.mintime</td></tr>
+              <tr><th>Max wind gust</th><td>$day.wind.max</td><td class="muted">$day.wind.maxtime</td></tr>
+              <tr><th>Rain total</th><td>$day.rain.sum</td><td class="muted">Today</td></tr>
+              <tr><th>Max rain rate</th><td>$day.rainRate.max</td><td class="muted">$day.rainRate.maxtime</td></tr>
+              <tr><th>Barometer</th><td>$current.barometer</td><td class="muted">Current</td></tr>
+            </tbody>
+          </table>
+        </article>
+      </section>
+
+      <section class="grid grid-forecast-sun">
+        #set $fc_periods = []
+        #set $fc_days = []
+        #if $varExists('nwsforecast')
+          #try
+            #set $fc_periods = $nwsforecast.twelve_hour_forecasts()
+          #except
+            #set $fc_periods = []
+          #end try
+          #if len($fc_periods) > 0
+            #try
+              #set $fc_days = $nwsforecast.days($fc_periods)
+            #except
+              #set $fc_days = []
+            #end try
+          #end if
+        #end if
+        <article class="card">
+          <div class="card-header">
+            <h2 class="card-title">NWS forecast</h2>
+            <div class="card-meta">
+              #if len($fc_periods) > 0
+                Issued $fc_periods[0].generatedTime
+              #else
+                Next 7 days
+              #end if
+            </div>
+          </div>
+
+          #if len($fc_days) > 0
+            #set $today_fc = $fc_days[0]
+            #set $today_period = $today_fc.day
+            #if not $today_period and len($today_fc.group) > 0
+              #set $today_period = $today_fc.group[0]
+            #end if
+            <div class="forecast-now">
+              <div class="forecast-now-name">
+                #if $today_period and $today_period.iconUrl
+                  $nwsforecast.icon($today_period.iconUrl, 'wxi forecast-now-icon')
+                #end if
+                $today_fc.label (NWS)
+              </div>
+              <p class="forecast-now-text">
+                #if $today_period and $today_period.shortForecast
+                  $nwsskin.esc($today_period.shortForecast)
+                #else
+                  Forecast
+                #end if
+                #if $today_fc.day and $today_fc.day.outTemp.raw is not None
+                  &middot; High $nwsskin.num_cell($today_fc.day.outTemp)
+                #else if $today_fc.hi is not None
+                  &middot; High $nwsskin.degrees($today_fc.hi)
+                #end if
+                #if $today_fc.lo is not None
+                  &middot; Low $nwsskin.degrees($today_fc.lo)
+                #end if
+                #if $today_period and $today_period.pop.raw is not None and $today_period.pop.raw >= 15
+                  &middot; $nwsskin.pop_cell($today_period)
+                #end if
+                #if $today_period and $today_period.windSpeed.raw is not None
+                  &middot; Wind $nwsskin.wind_text($today_period, $unit.label.windSpeed)
+                #end if
+              </p>
+            </div>
+
+            <div class="forecast-strip">
+              #for $d in $fc_days[:5]
+                #set $dp_period = $d.day
+                #if not $dp_period and len($d.group) > 0
+                  #set $dp_period = $d.group[0]
+                #end if
+                <div class="forecast-day">
+                  <div class="fd-name"><span class="fd-day">$d.label</span><span class="fd-date">$d.datestr</span></div>
+                  <div class="fd-icon">
+                    #if $dp_period and $dp_period.iconUrl
+                      $nwsforecast.icon($dp_period.iconUrl, 'wxi')
+                    #end if
+                  </div>
+                  <div class="fd-temps">
+                    <span class="hi">#if $d.hi is not None#$nwsskin.degrees($d.hi)#else#&mdash;#end if#</span>
+                    <span class="sep">/</span>
+                    <span class="lo">#if $d.lo is not None#$nwsskin.degrees($d.lo)#else#&mdash;#end if#</span>
+                  </div>
+                  <div class="fd-pop">
+                    #if $dp_period
+                      $nwsskin.pop_cell($dp_period)
+                    #end if
+                  </div>
+                </div>
+              #end for
+            </div>
+          #else
+            <p class="muted">NWS forecast data is not available yet. Confirm <code>weewx-nws</code> is installed and the <code>[NWS]</code> section in <code>weewx.conf</code> is configured.</p>
+          #end if
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h2 class="card-title">Sun &amp; moon</h2>
+            <div class="card-meta">Sunrise $almanac.sunrise</div>
+          </div>
+          <div class="sun-grid">
+            <div class="sun-item">
+              <div class="sun-label">Sunrise</div>
+              <div class="sun-value">$almanac.sunrise</div>
+            </div>
+            <div class="sun-item">
+              <div class="sun-label">Sunset</div>
+              <div class="sun-value">$almanac.sunset</div>
+            </div>
+            <div class="sun-item sun-full-row">
+              <div class="sun-label">Daylight</div>
+              <div class="sun-value">
+                #try
+                  #set $sunrise_ts = $almanac.sunrise.raw
+                  #set $sunset_ts = $almanac.sunset.raw
+                  #set $daylight_s = int($sunset_ts - $sunrise_ts)
+                  #if $daylight_s < 0
+                    #set $daylight_s = $daylight_s + 86400
+                  #end if
+                  #set $daylight_h = $daylight_s // 3600
+                  #set $daylight_m = ($daylight_s % 3600) // 60
+                  $daylight_h h $daylight_m m
+                #except
+                  N/A
+                #end try
+              </div>
+            </div>
+            <div class="sun-item">
+              <div class="sun-label">Moonrise</div>
+              <div class="sun-value">
+                #try
+                  $almanac.moon.rise
+                #except
+                  #try
+                    $almanac.moonrise
+                  #except
+                    N/A
+                  #end try
+                #end try
+              </div>
+            </div>
+            <div class="sun-item">
+              <div class="sun-label">Moonset</div>
+              <div class="sun-value">
+                #try
+                  $almanac.moon.set
+                #except
+                  #try
+                    $almanac.moonset
+                  #except
+                    N/A
+                  #end try
+                #end try
+              </div>
+            </div>
+            <div class="sun-item">
+              <div class="sun-label">Moon phase</div>
+              <div class="sun-value">$almanac.moon_phase</div>
+            </div>
+            <div class="sun-item">
+              <div class="sun-label">Moon illumination</div>
+              <div class="sun-value">$almanac.moon_fullness%</div>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <section class="grid grid-forecast-sun">
+        <article class="card">
+          <div class="card-header">
+            <h2 class="card-title">Tides</h2>
+            <div class="card-meta">$Extras.tide_location_label</div>
+          </div>
+
+          #set $todays = []
+
+          ## Primary: weewx-xtide ($xtide.events())
+          #try
+            #set $xt = $xtide.events()
+          #except
+            #set $xt = []
+          #end try
+          #if $xt and len($xt) > 0
+            #set $today_str = $current.dateTime.format('%Y-%m-%d')
+            #for $e in $xt
+              #try
+                #set $e_day = $e.dateTime.format('%Y-%m-%d')
+              #except
+                #set $e_day = ''
+              #end try
+              #if $e_day == $today_str
+                #silent $todays.append($e)
+              #end if
+            #end for
+          #end if
+
+          #if len($todays) > 0
+            <table class="obs-table tide-table">
+              <thead>
+                <tr>
+                  <th>Event</th>
+                  <th>Time</th>
+                  <th>Height</th>
+                </tr>
+              </thead>
+              <tbody>
+                #for $t in $todays
+                  <tr>
+                    <td>$t.eventType</td>
+                    <td>$t.dateTime.format('%-I:%M %p')</td>
+                    <td>$t.level</td>
+                  </tr>
+                #end for
+              </tbody>
+            </table>
+          #else
+            <p class="muted">Tide data is not available yet. Confirm <code>weewx-xtide</code> is installed/configured (and XTide binaries/harmonics are working), then wait for the next report cycle.</p>
+          #end if
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h2 class="card-title">Station</h2>
+            <div class="card-meta">$station.location</div>
+          </div>
+          <table class="obs-table">
+            <tbody>
+              <tr><th>Hardware</th><td>$station.hardware</td></tr>
+              <tr><th>Latitude</th><td>$station.latitude_f</td></tr>
+              <tr><th>Longitude</th><td>$station.longitude_f</td></tr>
+              <tr><th>Altitude</th><td>$station.altitude</td></tr>
+              <tr><th>WeeWX</th><td>$station.version</td></tr>
+            </tbody>
+          </table>
+        </article>
+      </section>
+
+    </div>
+  </main>
+
+  #include "includes/footer.inc"
+</body>
+</html>

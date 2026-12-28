@@ -1,0 +1,64 @@
+#errorCatcher Echo
+#encoding UTF-8
+## Numerical weather forecast models page (source: College of DuPage NEXLAB).
+## Placeholder layout ready for model guidance imagery in a later step.
+#import time
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  #include "includes/head.inc"
+  <title>$Extras.station_name &mdash; Forecast Models</title>
+  <meta name="description" content="Numerical weather forecast model guidance for $station.location, sourced from the College of DuPage NEXLAB forecast models.">
+</head>
+<body>
+  #set global $active_nav = 'radar'
+  #set global $radar_tab = 'models'
+  #include "includes/header.inc"
+
+  <main class="page">
+    <div class="page-inner">
+      <section class="page-hero">
+        <p class="eyebrow">Numerical Weather Prediction &middot; Model Guidance</p>
+        <h1 class="page-title">Forecast Models</h1>
+        <p class="page-subtitle">Model guidance for $station.location &middot; NWS Office: <code>$Extras.nws_office</code></p>
+        <div class="page-kicker">
+          <span class="issued-pill">Source: <strong>College of DuPage NEXLAB</strong></span>
+          <span>Model data: <strong>NCEP &middot; CMC &middot; ECMWF</strong></span>
+        </div>
+      </section>
+
+      #include "includes/radar_pills.inc"
+
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Numerical Forecast Models</h2>
+          <div class="card-meta">College of DuPage NEXLAB &middot; Deterministic &amp; ensemble guidance</div>
+        </div>
+
+        <div class="empty-state">
+          <div class="empty-icon" aria-hidden="true">M</div>
+          <div class="empty-title">Model imagery coming soon</div>
+          <p class="muted">This card is being prepared to display numerical forecast model guidance from the College of DuPage Meteorology Department.</p>
+          <p class="muted">In the meantime, you can explore the official <a href="https://weather.cod.edu/forecast/" target="_blank" rel="noopener noreferrer">College of DuPage Forecast Models</a> viewer directly.</p>
+        </div>
+
+        <p class="card-footnote muted">Model forecasts are computer-generated estimates of future atmospheric conditions and are not official National Weather Service warnings, watches, or advisories.</p>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">About this source</h2>
+          <div class="card-meta">College of DuPage Meteorology Department &middot; NEXLAB</div>
+        </div>
+        <div class="prose">
+          <p>The <a href="https://weather.cod.edu/forecast/" target="_blank" rel="noopener noreferrer">College of DuPage NEXLAB forecast model viewer</a> renders guidance from major weather prediction centers, including deterministic runs (such as the HRRR, RAP, NAM, GFS, ECMWF, and GEM families) and ensemble systems (such as GEFS and REFS).</p>
+          <p>Deterministic models produce a single forecast solution, while ensemble models run multiple variations to show how sensitive the outcome is to small changes in initial conditions. All model timestamps use Coordinated Universal Time (UTC / Zulu).</p>
+          <p>Model output is one input to a forecast discussion. For official local watches, warnings, and advisories, always refer to the <a href="alerts.html">Active Alerts</a> page and the National Weather Service.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  #include "includes/footer.inc"
+</body>
+</html>

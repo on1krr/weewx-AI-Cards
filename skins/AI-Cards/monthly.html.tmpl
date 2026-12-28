@@ -1,0 +1,131 @@
+#errorCatcher Echo
+#encoding UTF-8
+## History Monthly Reports page (NOAA Standard Monthly Weather Summary)
+#import time
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  #include "includes/head.inc"
+  <title>$Extras.station_name &mdash; History &middot; Monthly Reports</title>
+  <meta name="description" content="NOAA standard monthly weather summary reports for $station.location.">
+</head>
+<body>
+  #set global $active_nav = 'monthly_reports'
+  #include "includes/header.inc"
+
+  <main class="page">
+    <div class="page-inner">
+      <section class="page-hero">
+        <p class="eyebrow">Station Archives &middot; Monthly Summary</p>
+        <h1 class="page-title">Monthly Reports</h1>
+        <p class="page-subtitle">$station.location</p>
+        <div class="page-kicker">
+          <span>Source: <strong>Local Station Archives (WeeWX)</strong></span>
+        </div>
+      </section>
+
+      #include "includes/history_pills.inc"
+
+      ## Fetch generated NOAA reports dict for all available months and available years
+      #set $noaa_reports = $ai_cards.get_noaa_reports_dict($station.location, $station.altitude, $station.latitude_f, $station.longitude_f)
+      #set $available_years = $ai_cards.get_available_years()
+
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">NOAA Monthly Summary</h2>
+          <div class="card-meta">Select month and year from archive history &middot; Standard NWS/NOAA Summary Format</div>
+        </div>
+
+        #if len($noaa_reports) > 0
+          <div class="noaa-controls" style="margin-top:14px; margin-bottom:14px; display:flex; flex-wrap:wrap; align-items:center; gap:16px;">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <label for="noaa-month-select" style="font-weight:700; color:var(--text);">Month:</label>
+              <select id="noaa-month-select" class="noaa-select" style="appearance:none; border:1px solid var(--line-strong); background:var(--surface-alt); color:var(--text); padding:8px 14px; border-radius:8px; font:inherit; font-size:0.9rem; font-weight:700; cursor:pointer;">
+                <option value="01">January</option>
+                <option value="02">February</option>
+                <option value="03">March</option>
+                <option value="04">April</option>
+                <option value="05">May</option>
+                <option value="06">June</option>
+                <option value="07">July</option>
+                <option value="08">August</option>
+                <option value="09">September</option>
+                <option value="10">October</option>
+                <option value="11">November</option>
+                <option value="12">December</option>
+              </select>
+            </div>
+
+            <div style="display:flex; align-items:center; gap:8px;">
+              <label for="noaa-year-select" style="font-weight:700; color:var(--text);">Year:</label>
+              <select id="noaa-year-select" class="noaa-select" style="appearance:none; border:1px solid var(--line-strong); background:var(--surface-alt); color:var(--text); padding:8px 14px; border-radius:8px; font:inherit; font-size:0.9rem; font-weight:700; cursor:pointer;">
+                #for $yr in $available_years
+                  <option value="$yr">$yr</option>
+                #end for
+              </select>
+            </div>
+          </div>
+
+          #set $r_idx = 0
+          #for $rpt in $noaa_reports
+            <div class="noaa-report-pane#if $r_idx == 0# is-active#end if#" data-noaa-pane="$rpt.key" style="display:#if $r_idx == 0#block#else#none#end if#;">
+              <div class="noaa-report-wrap">
+                <pre class="noaa-report-pre" style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace; font-size: 0.88rem; line-height: 1.4; color: var(--text); background: var(--surface-alt); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; overflow-x: auto; white-space: pre; -webkit-overflow-scrolling: touch;">$nwsskin.esc($rpt.text)</pre>
+              </div>
+            </div>
+            #set $r_idx = $r_idx + 1
+          #end for
+
+          <div id="noaa-empty-msg" style="display:none; padding:20px; text-align:center; color:var(--muted); background:var(--surface-alt); border:1px solid var(--line); border-radius:10px; margin-top:10px;">
+            <em>No NOAA monthly summary report available for the selected month and year.</em>
+          </div>
+        #else
+          <p class="muted">No monthly archive records available to generate NOAA report.</p>
+        #end if
+
+        <p class="card-footnote muted">Generated directly from local WeeWX archive records using configured station location (<code>$station.location</code>), elevation (<code>$station.altitude</code>), latitude (<code>$station.latitude_f</code>), and longitude (<code>$station.longitude_f</code>).</p>
+      </section>
+    </div>
+  </main>
+
+  <script>
+  (function(){
+    var yrSelect = document.getElementById('noaa-year-select');
+    var mSelect = document.getElementById('noaa-month-select');
+    var panes = document.querySelectorAll('[data-noaa-pane]');
+    var emptyMsg = document.getElementById('noaa-empty-msg');
+    if (!yrSelect || !mSelect || !panes.length) return;
+
+    function update() {
+      var targetKey = yrSelect.value + '-' + mSelect.value;
+      var found = false;
+      for (var i = 0; i < panes.length; i++) {
+        var isMatch = (panes[i].getAttribute('data-noaa-pane') === targetKey);
+        panes[i].style.display = isMatch ? 'block' : 'none';
+        if (isMatch) found = true;
+      }
+      if (emptyMsg) {
+        emptyMsg.style.display = found ? 'none' : 'block';
+      }
+    }
+
+    yrSelect.addEventListener('change', update);
+    mSelect.addEventListener('change', update);
+
+    if (panes.length > 0) {
+      var firstKey = panes[0].getAttribute('data-noaa-pane');
+      if (firstKey) {
+        var parts = firstKey.split('-');
+        if (parts.length === 2) {
+          yrSelect.value = parts[0];
+          mSelect.value = parts[1];
+        }
+      }
+    }
+    update();
+  })();
+  </script>
+
+  #include "includes/footer.inc"
+</body>
+</html>

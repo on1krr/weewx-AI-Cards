@@ -1,0 +1,125 @@
+#errorCatcher Echo
+#encoding UTF-8
+## NWS Radar page (National Weather Service RIDGE radar loop via k + nws_office + _loop.gif)
+#import time
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  #include "includes/head.inc"
+  <title>$Extras.station_name &mdash; NWS Radar</title>
+  <meta name="description" content="National Weather Service radar loop for office $Extras.nws_office near $station.location.">
+</head>
+<body>
+  #set global $active_nav = 'radar'
+  #set global $radar_tab = 'radar'
+  #include "includes/header.inc"
+
+  <main class="page">
+    <div class="page-inner">
+      <section class="page-hero">
+        <p class="eyebrow">National Weather Service &middot; Radar Imagery</p>
+        <h1 class="page-title">Live NWS Radar Loop</h1>
+        <p class="page-subtitle">$station.location &middot; Office: <code>$Extras.nws_office</code></p>
+        <div class="page-kicker">
+          <span class="issued-pill">Station NWS Office: <strong>$Extras.nws_office</strong></span>
+          <span>Source: <strong>NOAA / NWS RIDGE</strong></span>
+        </div>
+      </section>
+
+      #include "includes/radar_pills.inc"
+
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Base Reflectivity Loop</h2>
+          <div class="card-meta">NWS RIDGE animated radar loop &middot; Office $Extras.nws_office</div>
+        </div>
+
+        <div class="radar-container" style="text-align:center; padding:12px 0;">
+          <div class="radar-frame-wrap" style="max-width:640px; margin:0 auto; background:var(--surface-alt); border:1px solid var(--line); border-radius:12px; padding:12px; overflow:hidden;">
+            <div id="radar-image-container" style="position:relative; width:100%; aspect-ratio:1/1; background:#000; border-radius:8px; display:flex; align-items:center; justify-content:center;">
+              <img id="radar-loop-img" src="https://radar.weather.gov/ridge/standard/K${Extras.nws_office}_loop.gif" alt="NWS Live Radar Loop for $Extras.nws_office" style="width:100%; height:100%; object-fit:contain; border-radius:8px;" onerror="this.onerror=null; this.src='https://radar.weather.gov/ridge/standard/KBOX_loop.gif';">
+            </div>
+            <div class="radar-controls" style="margin-top:14px; display:flex; align-items:center; justify-content:center; gap:12px; flex-wrap:wrap;">
+              <button type="button" id="radar-refresh-btn" class="theme-btn" style="padding:6px 14px; font-weight:700;">Refresh Loop</button>
+            </div>
+          </div>
+        </div>
+
+        <p class="card-footnote muted" style="margin-top:16px;">Displayed from NOAA / National Weather Service RIDGE radar service for office <code>$Extras.nws_office</code>. Reflectivity shows precipitation intensity across the beam.</p>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Regional Radar Loop</h2>
+          <div class="card-meta">NWS RIDGE animated regional radar loop</div>
+        </div>
+
+        <div class="radar-container" style="text-align:center; padding:12px 0;">
+          <div class="radar-frame-wrap" style="max-width:640px; margin:0 auto; background:var(--surface-alt); border:1px solid var(--line); border-radius:12px; padding:12px; overflow:hidden;">
+            <div id="radar-regional-image-container" style="position:relative; width:100%; aspect-ratio:1/1; background:#000; border-radius:8px; display:flex; align-items:center; justify-content:center;">
+              <img id="radar-regional-loop-img" src="$Extras.nws_regional_radar_url" alt="NWS Regional Radar Loop" style="width:100%; height:100%; object-fit:contain; border-radius:8px;" onerror="this.onerror=null; this.src='https://radar.weather.gov/ridge/standard/KBOX_loop.gif';">
+            </div>
+            <div class="radar-controls" style="margin-top:14px; display:flex; align-items:center; justify-content:center; gap:12px; flex-wrap:wrap;">
+              <button type="button" id="radar-regional-refresh-btn" class="theme-btn" style="padding:6px 14px; font-weight:700;">Refresh Loop</button>
+            </div>
+          </div>
+        </div>
+
+        <p class="card-footnote muted" style="margin-top:16px;">Displayed from NOAA / National Weather Service RIDGE regional radar service. Reflectivity shows precipitation intensity across the region.</p>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">CONUS Radar Loop</h2>
+          <div class="card-meta">NWS RIDGE animated continental U.S. radar loop</div>
+        </div>
+
+        <div class="radar-container" style="text-align:center; padding:12px 0;">
+          <div class="radar-frame-wrap" style="max-width:640px; margin:0 auto; background:var(--surface-alt); border:1px solid var(--line); border-radius:12px; padding:12px; overflow:hidden;">
+            <div id="radar-conus-image-container" style="position:relative; width:100%; aspect-ratio:1/1; background:#000; border-radius:8px; display:flex; align-items:center; justify-content:center;">
+              <img id="radar-conus-loop-img" src="https://radar.weather.gov/ridge/standard/CONUS_loop.gif" alt="NWS Continental U.S. Radar Loop" style="width:100%; height:100%; object-fit:contain; border-radius:8px;" onerror="this.onerror=null; this.src='https://radar.weather.gov/ridge/standard/KBOX_loop.gif';">
+            </div>
+            <div class="radar-controls" style="margin-top:14px; display:flex; align-items:center; justify-content:center; gap:12px; flex-wrap:wrap;">
+              <button type="button" id="radar-conus-refresh-btn" class="theme-btn" style="padding:6px 14px; font-weight:700;">Refresh Loop</button>
+            </div>
+          </div>
+        </div>
+
+        <p class="card-footnote muted" style="margin-top:16px;">Displayed from NOAA / National Weather Service RIDGE continental U.S. radar service. Reflectivity shows precipitation intensity nationwide.</p>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">About this radar feed</h2>
+          <div class="card-meta">Official NWS imagery &middot; Station location $station.location</div>
+        </div>
+        <div class="prose">
+          <p>This live radar loop is keyed directly to your configured NWS office identifier (<code>$Extras.nws_office</code>) from <code>skin.conf</code>. It provides real-time animated base reflectivity loops updated continuously by the National Weather Service.</p>
+          <p>For detailed storm tracking, active warnings, and dual-polarization products, visit the official <a href="https://radar.weather.gov/" target="_blank" rel="noopener noreferrer">NWS Radar View</a>.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+  (function(){
+    var pairs = [
+      ['radar-loop-img', 'radar-refresh-btn'],
+      ['radar-regional-loop-img', 'radar-regional-refresh-btn'],
+      ['radar-conus-loop-img', 'radar-conus-refresh-btn']
+    ];
+    pairs.forEach(function(pair) {
+      var img = document.getElementById(pair[0]);
+      var refreshBtn = document.getElementById(pair[1]);
+      if (!img || !refreshBtn) return;
+      refreshBtn.addEventListener('click', function() {
+        var base = img.src.split('?')[0];
+        img.src = base + "?v=" + Date.now();
+      });
+    });
+  })();
+  </script>
+
+  #include "includes/footer.inc"
+</body>
+</html>

@@ -1,0 +1,362 @@
+#errorCatcher Echo
+#encoding UTF-8
+## History Highs & Lows page (statistics)
+## Palo Alto Weather-inspired card layout and observation matrix
+#import time
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  #include "includes/head.inc"
+  <title>$Extras.station_name &mdash; History &middot; Highs &amp; Lows</title>
+  <meta name="description" content="Historical highs, lows, and observation records for $station.location.">
+</head>
+<body>
+  #set global $active_nav = 'highs_lows'
+  #include "includes/header.inc"
+
+  #set $ry = $rainyear if $varExists('rainyear') else $year
+  #set $at = $alltime if $varExists('alltime') else $year
+
+  <main class="page">
+    <div class="page-inner">
+      <section class="page-hero">
+        <p class="eyebrow">Station Archives &middot; Record Statistics</p>
+        <h1 class="page-title">Highs &amp; Lows</h1>
+        <p class="page-subtitle">$station.location</p>
+        <div class="page-kicker">
+          <span>Source: <strong>Local Station Archives (WeeWX)</strong></span>
+        </div>
+      </section>
+
+      #include "includes/history_pills.inc"
+
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Observation Extrema</h2>
+          <div class="card-meta">Select range to view statistics &middot; As of $current.dateTime</div>
+        </div>
+
+        <div class="trend-tabs" role="tablist" aria-label="Statistics timespan selector">
+          <button type="button" class="stat-tab is-active" data-stat-view="day" aria-selected="true">Day</button>
+          <button type="button" class="stat-tab" data-stat-view="week" aria-selected="false">Week</button>
+          <button type="button" class="stat-tab" data-stat-view="month" aria-selected="false">Month</button>
+          <button type="button" class="stat-tab" data-stat-view="year" aria-selected="false">Year</button>
+          <button type="button" class="stat-tab" data-stat-view="rainyear" aria-selected="false">Rain Yr</button>
+          <button type="button" class="stat-tab" data-stat-view="alltime" aria-selected="false">All Time</button>
+        </div>
+
+        #set $spans = [
+          ('day', 'Day', $day, 'Past 24 hours'),
+          ('week', 'Week', $week, 'Past 7 days'),
+          ('month', 'Month', $month, 'Past 30 days'),
+          ('year', 'Year', $year, 'Calendar year to date'),
+          ('rainyear', 'Rain Yr', $ry, 'Rain year to date'),
+          ('alltime', 'All Time', $at, 'Entire station record history')
+        ]
+
+        #set $s_idx = 0
+        #for $s_key, $s_label, $s_obj, $s_meta in $spans
+          <div class="stat-pane#if $s_idx == 0# is-active#end if#" data-stat-pane="$s_key">
+            <div class="stat-grid">
+              ## Card 1: Temperature & Atmosphere
+              <article class="card stat-card">
+                <div class="card-header">
+                  <h3 class="card-title" style="font-size:1.05rem;">Temperature &amp; Atmosphere</h3>
+                  <div class="card-meta">$s_meta</div>
+                </div>
+                <table class="stat-table">
+                  <thead>
+                    <tr><th>Measure</th><th>High</th><th>Low</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><strong>Temperature</strong></td>
+                      <td><span class="hi">$s_obj.outTemp.max</span><span class="stat-time">$s_obj.outTemp.maxtime</span></td>
+                      <td><span class="lo">$s_obj.outTemp.min</span><span class="stat-time">$s_obj.outTemp.mintime</span></td>
+                    </tr>
+                    <tr>
+                      <td><strong>Dew Point</strong></td>
+                      <td><span class="hi">$s_obj.dewpoint.max</span><span class="stat-time">$s_obj.dewpoint.maxtime</span></td>
+                      <td><span class="lo">$s_obj.dewpoint.min</span><span class="stat-time">$s_obj.dewpoint.mintime</span></td>
+                    </tr>
+                    <tr>
+                      <td><strong>Humidity</strong></td>
+                      <td><span class="hi">$s_obj.outHumidity.max</span><span class="stat-time">$s_obj.outHumidity.maxtime</span></td>
+                      <td><span class="lo">$s_obj.outHumidity.min</span><span class="stat-time">$s_obj.outHumidity.mintime</span></td>
+                    </tr>
+                    <tr>
+                      <td><strong>Barometer</strong></td>
+                      <td><span class="hi">$s_obj.barometer.max</span><span class="stat-time">$s_obj.barometer.maxtime</span></td>
+                      <td><span class="lo">$s_obj.barometer.min</span><span class="stat-time">$s_obj.barometer.mintime</span></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </article>
+
+              ## Card 2: Wind & Gusts
+              <article class="card stat-card">
+                <div class="card-header">
+                  <h3 class="card-title" style="font-size:1.05rem;">Wind &amp; Gusts</h3>
+                  <div class="card-meta">$s_meta</div>
+                </div>
+                <table class="stat-table">
+                  <thead>
+                    <tr><th>Measure</th><th>Value / Peak</th><th>Info / Direction</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><strong>Peak Gust</strong></td>
+                      <td><span class="hi">$s_obj.wind.max</span><span class="stat-time">$s_obj.wind.maxtime</span></td>
+                      <td>$s_obj.wind.gustdir</td>
+                    </tr>
+                    <tr>
+                      <td><strong>Average Speed</strong></td>
+                      <td>$s_obj.wind.avg</td>
+                      <td><span class="muted">Mean speed</span></td>
+                    </tr>
+                    <tr>
+                      <td><strong>Wind RMS</strong></td>
+                      <td>#if $varExists('s_obj') and hasattr($s_obj.wind, 'rms')#$s_obj.wind.rms#else#&mdash;#end if#</td>
+                      <td><span class="muted">Root-mean-square</span></td>
+                    </tr>
+                    <tr>
+                      <td><strong>Vector Average</strong></td>
+                      <td>#if $varExists('s_obj') and hasattr($s_obj.wind, 'vec_avg')#$s_obj.wind.vec_avg#else#&mdash;#end if#</td>
+                      <td>$s_obj.wind.dir</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </article>
+
+              ## Card 3: Rain & Solar Radiation
+              <article class="card stat-card">
+                <div class="card-header">
+                  <h3 class="card-title" style="font-size:1.05rem;">Rain &amp; Solar Radiation</h3>
+                  <div class="card-meta">$s_meta</div>
+                </div>
+                <table class="stat-table">
+                  <thead>
+                    <tr><th>Measure</th><th>High / Total</th><th>Time</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><strong>Rain Accumulation</strong></td>
+                      <td><strong>$s_obj.rain.sum</strong></td>
+                      <td><span class="muted">Total precipitation</span></td>
+                    </tr>
+                    <tr>
+                      <td><strong>Max Rain Rate</strong></td>
+                      <td><span class="hi">$s_obj.rainRate.max</span></td>
+                      <td>$s_obj.rainRate.maxtime</td>
+                    </tr>
+                    #try
+                      #if $s_obj.radiation.raw is not None
+                      <tr>
+                        <td><strong>Solar Radiation</strong></td>
+                        <td><span class="hi">$s_obj.radiation.max</span></td>
+                        <td>$s_obj.radiation.maxtime</td>
+                      </tr>
+                      #end if
+                    #except
+                      #pass
+                    #end try
+                    #try
+                      #if $s_obj.UV.raw is not None
+                      <tr>
+                        <td><strong>UV Index</strong></td>
+                        <td><span class="hi">$s_obj.UV.max</span></td>
+                        <td>$s_obj.UV.maxtime</td>
+                      </tr>
+                      #end if
+                    #except
+                      #pass
+                    #end try
+                  </tbody>
+                </table>
+              </article>
+            </div>
+          </div>
+          #set $s_idx = $s_idx + 1
+        #end for
+      </section>
+
+      ## Full Highs & Lows Comparison Matrix (All time horizons side by side)
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Highs &amp; Lows on Record</h2>
+          <div class="card-meta">All observation records compared side by side</div>
+        </div>
+
+        <div class="matrix-table-wrap">
+          <table class="matrix-table">
+            <thead>
+              <tr>
+                <th>Measure</th>
+                <th>Today</th>
+                <th>Week</th>
+                <th>Month</th>
+                <th>Year</th>
+                <th>Rain Year</th>
+                <th>All Time</th>
+              </tr>
+            </thead>
+            <tbody>
+              ## Temperature Row
+              <tr>
+                <td><strong>Temperature (°F)</strong></td>
+                <td>
+                  <span class="hi">$day.outTemp.max</span> <span class="m-time">$day.outTemp.maxtime</span>
+                  <span class="lo">$day.outTemp.min</span> <span class="m-time">$day.outTemp.mintime</span>
+                </td>
+                <td>
+                  <span class="hi">$week.outTemp.max</span> <span class="m-time">$week.outTemp.maxtime</span>
+                  <span class="lo">$week.outTemp.min</span> <span class="m-time">$week.outTemp.mintime</span>
+                </td>
+                <td>
+                  <span class="hi">$month.outTemp.max</span> <span class="m-time">$month.outTemp.maxtime</span>
+                  <span class="lo">$month.outTemp.min</span> <span class="m-time">$month.outTemp.mintime</span>
+                </td>
+                <td>
+                  <span class="hi">$year.outTemp.max</span> <span class="m-time">$year.outTemp.maxtime</span>
+                  <span class="lo">$year.outTemp.min</span> <span class="m-time">$year.outTemp.mintime</span>
+                </td>
+                <td>
+                  <span class="hi">$ry.outTemp.max</span> <span class="m-time">$ry.outTemp.maxtime</span>
+                  <span class="lo">$ry.outTemp.min</span> <span class="m-time">$ry.outTemp.mintime</span>
+                </td>
+                <td>
+                  <span class="hi">$at.outTemp.max</span> <span class="m-time">$at.outTemp.maxtime</span>
+                  <span class="lo">$at.outTemp.min</span> <span class="m-time">$at.outTemp.mintime</span>
+                </td>
+              </tr>
+
+              ## Dew Point Row
+              <tr>
+                <td><strong>Dew Point (°F)</strong></td>
+                <td>
+                  <span class="hi">$day.dewpoint.max</span> <span class="m-time">$day.dewpoint.maxtime</span>
+                  <span class="lo">$day.dewpoint.min</span> <span class="m-time">$day.dewpoint.mintime</span>
+                </td>
+                <td>
+                  <span class="hi">$week.dewpoint.max</span> <span class="m-time">$week.dewpoint.maxtime</span>
+                  <span class="lo">$week.dewpoint.min</span> <span class="m-time">$week.dewpoint.mintime</span>
+                </td>
+                <td>
+                  <span class="hi">$month.dewpoint.max</span> <span class="m-time">$month.dewpoint.maxtime</span>
+                  <span class="lo">$month.dewpoint.min</span> <span class="m-time">$month.dewpoint.mintime</span>
+                </td>
+                <td>
+                  <span class="hi">$year.dewpoint.max</span> <span class="m-time">$year.dewpoint.maxtime</span>
+                  <span class="lo">$year.dewpoint.min</span> <span class="m-time">$year.dewpoint.mintime</span>
+                </td>
+                <td>
+                  <span class="hi">$ry.dewpoint.max</span> <span class="m-time">$ry.dewpoint.maxtime</span>
+                  <span class="lo">$ry.dewpoint.min</span> <span class="m-time">$ry.dewpoint.mintime</span>
+                </td>
+                <td>
+                  <span class="hi">$at.dewpoint.max</span> <span class="m-time">$at.dewpoint.maxtime</span>
+                  <span class="lo">$at.dewpoint.min</span> <span class="m-time">$at.dewpoint.mintime</span>
+                </td>
+              </tr>
+
+              ## Humidity Row
+              <tr>
+                <td><strong>Humidity (%)</strong></td>
+                <td>
+                  <span class="hi">$day.outHumidity.max</span> <span class="m-time">$day.outHumidity.maxtime</span>
+                  <span class="lo">$day.outHumidity.min</span> <span class="m-time">$day.outHumidity.mintime</span>
+                </td>
+                <td>
+                  <span class="hi">$week.outHumidity.max</span> <span class="m-time">$week.outHumidity.maxtime</span>
+                  <span class="lo">$week.outHumidity.min</span> <span class="m-time">$week.outHumidity.mintime</span>
+                </td>
+                <td>
+                  <span class="hi">$month.outHumidity.max</span> <span class="m-time">$month.outHumidity.maxtime</span>
+                  <span class="lo">$month.outHumidity.min</span> <span class="m-time">$month.outHumidity.mintime</span>
+                </td>
+                <td>
+                  <span class="hi">$year.outHumidity.max</span> <span class="m-time">$year.outHumidity.maxtime</span>
+                  <span class="lo">$year.outHumidity.min</span> <span class="m-time">$year.outHumidity.mintime</span>
+                </td>
+                <td>
+                  <span class="hi">$ry.outHumidity.max</span> <span class="m-time">$ry.outHumidity.maxtime</span>
+                  <span class="lo">$ry.outHumidity.min</span> <span class="m-time">$ry.outHumidity.mintime</span>
+                </td>
+                <td>
+                  <span class="hi">$at.outHumidity.max</span> <span class="m-time">$at.outHumidity.maxtime</span>
+                  <span class="lo">$at.outHumidity.min</span> <span class="m-time">$at.outHumidity.mintime</span>
+                </td>
+              </tr>
+
+              ## Barometer Row
+              <tr>
+                <td><strong>Barometer (inHg)</strong></td>
+                <td>
+                  <span class="hi">$day.barometer.max</span> <span class="m-time">$day.barometer.maxtime</span>
+                  <span class="lo">$day.barometer.min</span> <span class="m-time">$day.barometer.mintime</span>
+                </td>
+                <td>
+                  <span class="hi">$week.barometer.max</span> <span class="m-time">$week.barometer.maxtime</span>
+                  <span class="lo">$week.barometer.min</span> <span class="m-time">$week.barometer.mintime</span>
+                </td>
+                <td>
+                  <span class="hi">$month.barometer.max</span> <span class="m-time">$month.barometer.maxtime</span>
+                  <span class="lo">$month.barometer.min</span> <span class="m-time">$month.barometer.mintime</span>
+                </td>
+                <td>
+                  <span class="hi">$year.barometer.max</span> <span class="m-time">$year.barometer.maxtime</span>
+                  <span class="lo">$year.barometer.min</span> <span class="m-time">$year.barometer.mintime</span>
+                </td>
+                <td>
+                  <span class="hi">$ry.barometer.max</span> <span class="m-time">$ry.barometer.maxtime</span>
+                  <span class="lo">$ry.barometer.min</span> <span class="m-time">$ry.barometer.mintime</span>
+                </td>
+                <td>
+                  <span class="hi">$at.barometer.max</span> <span class="m-time">$at.barometer.maxtime</span>
+                  <span class="lo">$at.barometer.min</span> <span class="m-time">$at.barometer.mintime</span>
+                </td>
+              </tr>
+
+              ## Peak Wind Row
+              <tr>
+                <td><strong>Peak Wind (mph)</strong></td>
+                <td><span class="hi">$day.wind.max</span> <span class="m-time">$day.wind.maxtime &middot; $day.wind.gustdir</span></td>
+                <td><span class="hi">$week.wind.max</span> <span class="m-time">$week.wind.maxtime &middot; $week.wind.gustdir</span></td>
+                <td><span class="hi">$month.wind.max</span> <span class="m-time">$month.wind.maxtime &middot; $month.wind.gustdir</span></td>
+                <td><span class="hi">$year.wind.max</span> <span class="m-time">$year.wind.maxtime &middot; $year.wind.gustdir</span></td>
+                <td><span class="hi">$ry.wind.max</span> <span class="m-time">$ry.wind.maxtime &middot; $ry.wind.gustdir</span></td>
+                <td><span class="hi">$at.wind.max</span> <span class="m-time">$at.wind.maxtime &middot; $at.wind.gustdir</span></td>
+              </tr>
+
+              ## Rain Accumulation Row
+              <tr>
+                <td><strong>Rain Total</strong></td>
+                <td><strong>$day.rain.sum</strong></td>
+                <td><strong>$week.rain.sum</strong></td>
+                <td><strong>$month.rain.sum</strong></td>
+                <td><strong>$year.rain.sum</strong></td>
+                <td><strong>$ry.rain.sum</strong></td>
+                <td><strong>$at.rain.sum</strong></td>
+              </tr>
+
+              ## Max Rain Rate Row
+              <tr>
+                <td><strong>Max Rain Rate</strong></td>
+                <td><span class="hi">$day.rainRate.max</span> <span class="m-time">$day.rainRate.maxtime</span></td>
+                <td><span class="hi">$week.rainRate.max</span> <span class="m-time">$week.rainRate.maxtime</span></td>
+                <td><span class="hi">$month.rainRate.max</span> <span class="m-time">$month.rainRate.maxtime</span></td>
+                <td><span class="hi">$year.rainRate.max</span> <span class="m-time">$year.rainRate.maxtime</span></td>
+                <td><span class="hi">$ry.rainRate.max</span> <span class="m-time">$ry.rainRate.maxtime</span></td>
+                <td><span class="hi">$at.rainRate.max</span> <span class="m-time">$at.rainRate.maxtime</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="card-footnote muted">Calculated directly from local WeeWX archive database records for $station.location.</p>
+      </section>
+    </div>
+  </main>
+
+  #include "includes/footer.inc"
+</body>
+</html>

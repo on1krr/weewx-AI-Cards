@@ -1,0 +1,586 @@
+#errorCatcher Echo
+#encoding UTF-8
+## History graphs page (Day view - The Day at a Glance multi-series interactive chart)
+#import time
+#import datetime
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  #include "includes/head.inc"
+  <title>$Extras.station_name &mdash; History &middot; Graphs</title>
+  <meta name="description" content="24-hour weather history and interactive multi-series chart for $station.location.">
+</head>
+<body>
+  #set global $active_nav = 'history_day'
+  #include "includes/header.inc"
+
+  <main class="page">
+    <div class="page-inner">
+      <section class="page-hero">
+        <p class="eyebrow">Station Archives &middot; Historical Trends</p>
+        <h1 class="page-title">Weather History</h1>
+        <p class="page-subtitle">$station.location</p>
+        <div class="page-kicker">
+          <span class="issued-pill">Last 24 Hours</span>
+          <span>Source: <strong>Local Station Archives (WeeWX)</strong></span>
+        </div>
+      </section>
+
+      #include "includes/history_pills.inc"
+
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Graphs</h2>
+          <div class="card-meta">24-hour observation trends</div>
+        </div>
+
+        <div class="trend-tabs" role="navigation" aria-label="Graph range selector">
+          <a class="trend-tab is-active" href="history.html" aria-selected="true">Day</a>
+          <a class="trend-tab" href="history_week.html" aria-selected="false">Week</a>
+          <a class="trend-tab" href="history_month.html" aria-selected="false">Month</a>
+          <a class="trend-tab" href="history_year.html" aria-selected="false">Year</a>
+        </div>
+
+        <div class="wk-hero-stats" style="margin-top:16px;">
+          <div class="hero-stat">
+            <div class="label">Temperature</div>
+            <div class="value">$current.outTemp</div>
+            <div class="sub">High $day.outTemp.max &middot; Low $day.outTemp.min</div>
+          </div>
+          <div class="hero-stat">
+            <div class="label">Humidity / Dew pt</div>
+            <div class="value">$current.outHumidity</div>
+            <div class="sub">Dew point $current.dewpoint</div>
+          </div>
+          <div class="hero-stat">
+            <div class="label">Barometer</div>
+            <div class="value">$current.barometer</div>
+            <div class="sub">24-hour trend</div>
+          </div>
+          <div class="hero-stat">
+            <div class="label">Wind / Rain</div>
+            <div class="value">$current.windSpeed $current.windDir.ordinal_compass</div>
+            <div class="sub">Today rain $day.rain.sum</div>
+          </div>
+        </div>
+      </section>
+
+      ## Fetch 24-hour archive records directly from WeeWX database
+      #set $recs = $ai_cards.get_archive_records(86400)
+
+      #set $now_ts = int($current.dateTime.raw)
+      #if len($recs) > 0
+        #try
+          #set $last_ts = $ai_cards.get_raw($recs[-1], 'dateTime')
+          #if $last_ts and int($last_ts) > $now_ts
+            #set $now_ts = int($last_ts)
+          #end if
+        #except
+          #pass
+        #end try
+      #end if
+      #set $t0_ts = $now_ts - 86400
+
+      ## Sunrise / Sunset ts for night shading
+      #set $sunrise_ts = 0
+      #set $sunset_ts = 0
+      #try
+        #set $sunrise_ts = int($almanac.sunrise.raw)
+        #set $sunset_ts = int($almanac.sunset.raw)
+      #except
+        #set $sunrise_ts = 0
+        #set $sunset_ts = 0
+      #end try
+
+      ## Compute min/max boundaries for data scaling
+      #set $t_vals = []
+      #set $d_vals = []
+      #set $h_vals = []
+      #set $w_vals = []
+      #set $r_vals = []
+      #set $b_vals = []
+      #set $sol_vals = []
+      #set $uv_vals = []
+
+      #for $r in $recs
+        #set $tv = $ai_cards.get_raw($r, 'outTemp')
+        #if $tv is not None
+          #silent $t_vals.append(float($tv))
+        #end if
+        #set $dv = $ai_cards.get_raw($r, 'dewpoint')
+        #if $dv is not None
+          #silent $d_vals.append(float($dv))
+        #end if
+        #set $hv = $ai_cards.get_raw($r, 'outHumidity')
+        #if $hv is not None
+          #silent $h_vals.append(float($hv))
+        #end if
+        #set $wv = $ai_cards.get_raw($r, 'windSpeed')
+        #if $wv is not None
+          #silent $w_vals.append(float($wv))
+        #end if
+        #set $rv = $ai_cards.get_raw($r, 'rain')
+        #if $rv is not None
+          #silent $r_vals.append(float($rv))
+        #end if
+        #set $bv = $ai_cards.get_raw($r, 'barometer')
+        #if $bv is not None
+          #silent $b_vals.append(float($bv))
+        #end if
+        #set $solv = $ai_cards.get_raw($r, 'radiation')
+        #if $solv is not None
+          #silent $sol_vals.append(float($solv))
+        #end if
+        #set $uvv = $ai_cards.get_raw($r, 'UV')
+        #if $uvv is not None
+          #silent $uv_vals.append(float($uvv))
+        #end if
+      #end for
+
+      ## Temp / Dew range
+      #set $all_td = $t_vals + $d_vals
+      #set $t_min = min($all_td) if len($all_td) > 0 else 30.0
+      #set $t_max = max($all_td) if len($all_td) > 0 else 80.0
+      #if $t_max == $t_min
+        #set $t_max = $t_min + 10.0
+      #end if
+      #set $t_pad = ($t_max - $t_min) * 0.12
+      #set $t_min = $t_min - $t_pad
+      #set $t_max = $t_max + $t_pad
+
+      ## Wind range
+      #set $w_max = max($w_vals) if len($w_vals) > 0 else 15.0
+      #if $w_max <= 0
+        #set $w_max = 10.0
+      #end if
+
+      ## Rain max
+      #set $r_max = max($r_vals) if len($r_vals) > 0 else 0.1
+      #if $r_max <= 0
+        #set $r_max = 0.1
+      #end if
+
+      ## Baro range
+      #set $b_min = min($b_vals) if len($b_vals) > 0 else 29.8
+      #set $b_max = max($b_vals) if len($b_vals) > 0 else 30.2
+      #if $b_max == $b_min
+        #set $b_max = $b_min + 0.1
+      #end if
+      #set $b_pad = ($b_max - $b_min) * 0.15
+      #set $b_min = $b_min - $b_pad
+      #set $b_max = $b_max + $b_pad
+
+      ## Solar max
+      #set $sol_max = max($sol_vals) if len($sol_vals) > 0 else 1000.0
+      #if $sol_max <= 0
+        #set $sol_max = 1000.0
+      #end if
+
+      ## UV max (minimum 11 keeps the standard UV index scale readable)
+      #set $uv_max = max($uv_vals) if len($uv_vals) > 0 else 11.0
+      #if $uv_max < 11.0
+        #set $uv_max = 11.0
+      #end if
+
+      <section class="card" id="day-at-a-glance-card">
+        <div class="card-header">
+          <h2 class="card-title">The day at a glance</h2>
+          <div class="card-meta">Past 24 hours &middot; night shaded &middot; hover/touch crosshair</div>
+        </div>
+
+        ## Dynamic readout banner updated on crosshair hover
+        <div class="glance-readout" id="glance-readout" aria-live="polite">
+          <span class="glance-readout-time" id="gr-time">Hover chart to inspect details</span>
+          <div class="glance-readout-items">
+            <span class="gr-item"><span class="gr-lbl">Temp:</span> <strong id="gr-temp">$current.outTemp</strong></span>
+            <span class="gr-item"><span class="gr-lbl">Dew:</span> <strong id="gr-dew">$current.dewpoint</strong></span>
+            <span class="gr-item"><span class="gr-lbl">Humidity:</span> <strong id="gr-hum">$current.outHumidity</strong></span>
+            <span class="gr-item"><span class="gr-lbl">Wind:</span> <strong id="gr-wind">$current.windSpeed $current.windDir.ordinal_compass</strong></span>
+            <span class="gr-item"><span class="gr-lbl">Rain:</span> <strong id="gr-rain">$day.rain.sum</strong></span>
+            <span class="gr-item"><span class="gr-lbl">Baro:</span> <strong id="gr-baro">$current.barometer</strong></span>
+            <span class="gr-item"><span class="gr-lbl">UV:</span> <strong id="gr-uv">#if $varExists('current.UV')#$current.UV#else#--#end if#</strong></span>
+          </div>
+        </div>
+
+        <div class="trend-graph-wrap" style="position:relative; margin-top:12px;" id="glance-container">
+          <svg id="glance-svg" viewBox="0 0 1000 750" role="img" aria-label="Interactive 24-hour weather history chart" style="width:100%;height:auto;display:block;user-select:none;">
+            <rect x="0" y="0" width="1000" height="750" fill="transparent"/>
+
+            #set $L = 55
+            #set $R = 40
+            #set $PW = 905
+            #set $span_ts = 86400
+
+            ## Night Shading rectangles (Sunset -> Sunrise)
+            #if $sunrise_ts > 0 and $sunset_ts > 0
+              #set $night1_start = $sunset_ts - 86400
+              #set $night1_end = $sunrise_ts
+              #if $night1_start < $now_ts and $night1_end > $t0_ts
+                #set $x1 = $L + (max($night1_start - $t0_ts, 0) / float($span_ts) * $PW)
+                #set $x2 = $L + (min($night1_end - $t0_ts, $span_ts) / float($span_ts) * $PW)
+                #set $w = max($x2 - $x1, 0)
+                #if $w > 0
+                  <rect x="$("%.1f" % $x1)" y="20" width="$("%.1f" % $w)" height="630" fill="var(--night-shade)" opacity="0.35"/>
+                #end if
+              #end if
+
+              #set $night2_start = $sunset_ts - 86400 if $sunset_ts > $now_ts else $sunset_ts
+              #set $night2_end = $sunrise_ts
+              #if $night2_start < $now_ts and $night2_end > $t0_ts
+                #set $x1 = $L + (max($night2_start - $t0_ts, 0) / float($span_ts) * $PW)
+                #set $x2 = $L + (min($night2_end - $t0_ts, $span_ts) / float($span_ts) * $PW)
+                #set $w = max($x2 - $x1, 0)
+                #if $w > 0
+                  <rect x="$("%.1f" % $x1)" y="20" width="$("%.1f" % $w)" height="630" fill="var(--night-shade)" opacity="0.35"/>
+                #end if
+              #end if
+            #end if
+
+            ## Panel Backgrounds & Dividers
+            ## Panel 1: Temp & Dew Point (Y: 20 -> 110, H: 90)
+            <text x="6" y="32" font-size="11" font-weight="700" fill="var(--text)">TEMP / DEW (°F)</text>
+            <text x="965" y="30" font-size="10" fill="var(--muted)">$("%.0f" % $t_max)&deg;</text>
+            <text x="965" y="110" font-size="10" fill="var(--muted)">$("%.0f" % $t_min)&deg;</text>
+            <line x1="$L" y1="20" x2="960" y2="20" stroke="var(--line)" stroke-width="1"/>
+            <line x1="$L" y1="110" x2="960" y2="110" stroke="var(--line)" stroke-width="1"/>
+
+            ## Panel 2: Humidity (Y: 130 -> 200, H: 70)
+            <text x="6" y="142" font-size="11" font-weight="700" fill="var(--text)">HUMIDITY (%)</text>
+            <text x="965" y="140" font-size="10" fill="var(--muted)">100%</text>
+            <text x="965" y="200" font-size="10" fill="var(--muted)">0%</text>
+            <line x1="$L" y1="130" x2="960" y2="130" stroke="var(--line)" stroke-width="1"/>
+            <line x1="$L" y1="200" x2="960" y2="200" stroke="var(--line)" stroke-width="1"/>
+
+            ## Panel 3: Wind (Y: 220 -> 290, H: 70)
+            <text x="6" y="232" font-size="11" font-weight="700" fill="var(--text)">WIND (mph)</text>
+            <text x="965" y="230" font-size="10" fill="var(--muted)">$("%.0f" % $w_max)</text>
+            <text x="965" y="290" font-size="10" fill="var(--muted)">0</text>
+            <line x1="$L" y1="220" x2="960" y2="220" stroke="var(--line)" stroke-width="1"/>
+            <line x1="$L" y1="290" x2="960" y2="290" stroke="var(--line)" stroke-width="1"/>
+
+            ## Panel 4: Rain (Y: 310 -> 380, H: 70)
+            <text x="6" y="322" font-size="11" font-weight="700" fill="var(--text)">RAIN (in)</text>
+            <text x="965" y="320" font-size="10" fill="var(--muted)">$("%.2f" % $r_max)</text>
+            <text x="965" y="380" font-size="10" fill="var(--muted)">0</text>
+            <line x1="$L" y1="310" x2="960" y2="310" stroke="var(--line)" stroke-width="1"/>
+            <line x1="$L" y1="380" x2="960" y2="380" stroke="var(--line)" stroke-width="1"/>
+
+            ## Panel 5: Barometer (Y: 400 -> 470, H: 70)
+            <text x="6" y="412" font-size="11" font-weight="700" fill="var(--text)">BARO (inHg)</text>
+            <text x="965" y="410" font-size="10" fill="var(--muted)">$("%.2f" % $b_max)</text>
+            <text x="965" y="470" font-size="10" fill="var(--muted)">$("%.2f" % $b_min)</text>
+            <line x1="$L" y1="400" x2="960" y2="400" stroke="var(--line)" stroke-width="1"/>
+            <line x1="$L" y1="470" x2="960" y2="470" stroke="var(--line)" stroke-width="1"/>
+
+            ## Panel 6: Solar / UV (Y: 490 -> 560, H: 70)
+            <text x="6" y="502" font-size="11" font-weight="700" fill="var(--text)">SOLAR (W/m&sup2;)</text>
+            <text x="965" y="500" font-size="10" fill="var(--muted)">$("%.0f" % $sol_max)</text>
+            <text x="965" y="560" font-size="10" fill="var(--muted)">0</text>
+            <line x1="$L" y1="490" x2="960" y2="490" stroke="var(--line)" stroke-width="1"/>
+            <line x1="$L" y1="560" x2="960" y2="560" stroke="var(--line)" stroke-width="1"/>
+
+            ## Panel 7: UV Index (Y: 580 -> 650, H: 70)
+            <text x="6" y="592" font-size="11" font-weight="700" fill="var(--text)">UV INDEX</text>
+            <text x="965" y="590" font-size="10" fill="var(--muted)">$("%.0f" % $uv_max)</text>
+            <text x="965" y="650" font-size="10" fill="var(--muted)">0</text>
+            <line x1="$L" y1="580" x2="960" y2="580" stroke="var(--line)" stroke-width="1"/>
+            <line x1="$L" y1="650" x2="960" y2="650" stroke="var(--line)" stroke-width="1"/>
+
+            ## Vertical Time Ticks (Every 3 hours)
+            #for $hr in range(0, 25, 3)
+              #set $tick_ts = $t0_ts + ($hr * 3600)
+              #set $tx = $L + ($hr / 24.0 * $PW)
+              #set $tx_s = "%.1f" % $tx
+              <line x1="$tx_s" y1="20" x2="$tx_s" y2="650" stroke="var(--line)" stroke-dasharray="3 3" opacity="0.5"/>
+              #try
+                #set $tstr = datetime.datetime.fromtimestamp($tick_ts).strftime('%-I%p').lower()
+              #except
+                #set $tstr = ''
+              #end try
+              <text x="$tx_s" y="670" text-anchor="middle" font-size="11" fill="var(--muted)">$tstr</text>
+            #end for
+
+            ## Render Data Vectors for Each Panel
+            #if len($recs) > 1
+              ## Panel 1: Temperature & Dew Point
+              #set $t_pts = []
+              #set $d_pts = []
+              #for $r in $recs
+                #set $r_ts = $ai_cards.get_raw($r, 'dateTime')
+                #if $r_ts is not None and float($r_ts) >= ($t0_ts - 3600)
+                  #set $rx = $L + ((float($r_ts) - $t0_ts) / float($span_ts) * $PW)
+                  #set $tv = $ai_cards.get_raw($r, 'outTemp')
+                  #if $tv is not None
+                    #set $ry_t = 110.0 - ((float($tv) - $t_min) / ($t_max - $t_min) * 90.0)
+                    #silent $t_pts.append("%.1f,%.1f" % ($rx, $ry_t))
+                  #end if
+                  #set $dv = $ai_cards.get_raw($r, 'dewpoint')
+                  #if $dv is not None
+                    #set $ry_d = 110.0 - ((float($dv) - $t_min) / ($t_max - $t_min) * 90.0)
+                    #silent $d_pts.append("%.1f,%.1f" % ($rx, $ry_d))
+                  #end if
+                #end if
+              #end for
+              #if len($d_pts) > 1
+                <polyline fill="none" stroke="#7aa36a" stroke-width="1.8" stroke-dasharray="4 3" points="$(' '.join($d_pts))"/>
+              #end if
+              #if len($t_pts) > 1
+                <polyline fill="none" stroke="#e2a85a" stroke-width="2.2" points="$(' '.join($t_pts))"/>
+              #end if
+
+              ## Panel 2: Humidity
+              #set $h_pts = []
+              #for $r in $recs
+                #set $r_ts = $ai_cards.get_raw($r, 'dateTime')
+                #if $r_ts is not None and float($r_ts) >= $t0_ts
+                  #set $hv = $ai_cards.get_raw($r, 'outHumidity')
+                  #if $hv is not None
+                    #set $rx = $L + ((float($r_ts) - $t0_ts) / float($span_ts) * $PW)
+                    #set $ry_h = 200.0 - (float($hv) / 100.0 * 70.0)
+                    #silent $h_pts.append("%.1f,%.1f" % ($rx, $ry_h))
+                  #end if
+                #end if
+              #end for
+              #if len($h_pts) > 1
+                <polyline fill="none" stroke="#5fa8d8" stroke-width="2.0" points="$(' '.join($h_pts))"/>
+              #end if
+
+              ## Panel 3: Wind Speed & Gust
+              #set $w_pts = []
+              #for $r in $recs
+                #set $r_ts = $ai_cards.get_raw($r, 'dateTime')
+                #if $r_ts is not None and float($r_ts) >= $t0_ts
+                  #set $wv = $ai_cards.get_raw($r, 'windSpeed')
+                  #if $wv is not None
+                    #set $rx = $L + ((float($r_ts) - $t0_ts) / float($span_ts) * $PW)
+                    #set $ry_w = 290.0 - (float($wv) / $w_max * 70.0)
+                    #silent $w_pts.append("%.1f,%.1f" % ($rx, $ry_w))
+                  #end if
+                #end if
+              #end for
+              #if len($w_pts) > 1
+                <polyline fill="none" stroke="#3a9a60" stroke-width="2.0" points="$(' '.join($w_pts))"/>
+              #end if
+
+              ## Panel 4: Rain Accumulation Bars
+              #for $r in $recs
+                #set $r_ts = $ai_cards.get_raw($r, 'dateTime')
+                #if $r_ts is not None and float($r_ts) >= $t0_ts
+                  #set $rv = $ai_cards.get_raw($r, 'rain')
+                  #if $rv is not None and float($rv) > 0
+                    #set $rx = $L + ((float($r_ts) - $t0_ts) / float($span_ts) * $PW)
+                    #set $rh = (float($rv) / $r_max * 70.0)
+                    #set $ry = 380.0 - $rh
+                    <rect x="$("%.1f" % ($rx - 3))" y="$("%.1f" % $ry)" width="6" height="$("%.1f" % $rh)" fill="rgba(95,168,216,0.5)" stroke="#5fa8d8"/>
+                  #end if
+                #end if
+              #end for
+
+              ## Panel 5: Barometer
+              #set $b_pts = []
+              #for $r in $recs
+                #set $r_ts = $ai_cards.get_raw($r, 'dateTime')
+                #if $r_ts is not None and float($r_ts) >= $t0_ts
+                  #set $bv = $ai_cards.get_raw($r, 'barometer')
+                  #if $bv is not None
+                    #set $rx = $L + ((float($r_ts) - $t0_ts) / float($span_ts) * $PW)
+                    #set $ry_b = 470.0 - ((float($bv) - $b_min) / ($b_max - $b_min) * 70.0)
+                    #silent $b_pts.append("%.1f,%.1f" % ($rx, $ry_b))
+                  #end if
+                #end if
+              #end for
+              #if len($b_pts) > 1
+                <polyline fill="none" stroke="#d35c5c" stroke-width="2.0" points="$(' '.join($b_pts))"/>
+              #end if
+
+              ## Panel 6: Solar
+              #set $sol_pts = []
+              #for $r in $recs
+                #set $r_ts = $ai_cards.get_raw($r, 'dateTime')
+                #if $r_ts is not None and float($r_ts) >= $t0_ts
+                  #set $solv = $ai_cards.get_raw($r, 'radiation')
+                  #if $solv is not None
+                    #set $rx = $L + ((float($r_ts) - $t0_ts) / float($span_ts) * $PW)
+                    #set $ry_s = 560.0 - (float($solv) / $sol_max * 70.0)
+                    #silent $sol_pts.append("%.1f,%.1f" % ($rx, $ry_s))
+                  #end if
+                #end if
+              #end for
+              #if len($sol_pts) > 1
+                <polyline fill="none" stroke="#e2a85a" stroke-width="1.8" points="$(' '.join($sol_pts))"/>
+              #end if
+
+              ## Panel 7: UV Index
+              #set $uv_pts = []
+              #for $r in $recs
+                #set $r_ts = $ai_cards.get_raw($r, 'dateTime')
+                #if $r_ts is not None and float($r_ts) >= $t0_ts
+                  #set $uvv = $ai_cards.get_raw($r, 'UV')
+                  #if $uvv is not None
+                    #set $rx = $L + ((float($r_ts) - $t0_ts) / float($span_ts) * $PW)
+                    #set $ry_u = 650.0 - (float($uvv) / $uv_max * 70.0)
+                    #silent $uv_pts.append("%.1f,%.1f" % ($rx, $ry_u))
+                  #end if
+                #end if
+              #end for
+              #if len($uv_pts) > 1
+                <polyline fill="none" stroke="#9b6cc4" stroke-width="1.8" points="$(' '.join($uv_pts))"/>
+              #end if
+            #end if
+
+            ## Synchronized Vertical Crosshair Line (Driven by JS)
+            <line id="glance-crosshair" x1="-100" y1="20" x2="-100" y2="650" stroke="#d35c5c" stroke-width="1.5" stroke-dasharray="4 3" style="pointer-events:none; display:none;"/>
+          </svg>
+        </div>
+
+        <div class="legend" style="margin-top:14px; display:flex; gap:16px; flex-wrap:wrap; color:var(--muted); font-size:.84rem;">
+          <span><span style="display:inline-block;width:14px;height:3px;background:#e2a85a;vertical-align:middle;margin-right:6px;"></span>Temperature</span>
+          <span><span style="display:inline-block;width:14px;height:3px;background:#e2a85a;vertical-align:middle;margin-right:6px;"></span>Solar radiation</span>
+          <span><span style="display:inline-block;width:14px;height:0;border-top:2px dashed #7aa36a;vertical-align:middle;margin-right:6px;"></span>Dew point</span>
+          <span><span style="display:inline-block;width:14px;height:3px;background:#5fa8d8;vertical-align:middle;margin-right:6px;"></span>Humidity</span>
+          <span><span style="display:inline-block;width:14px;height:3px;background:#3a9a60;vertical-align:middle;margin-right:6px;"></span>Wind</span>
+          <span><span style="display:inline-block;width:12px;height:12px;background:rgba(95,168,216,0.4);border:1px solid #5fa8d8;vertical-align:middle;margin-right:6px;"></span>Rain</span>
+          <span><span style="display:inline-block;width:14px;height:3px;background:#d35c5c;vertical-align:middle;margin-right:6px;"></span>Barometer</span>
+          <span><span style="display:inline-block;width:14px;height:3px;background:#9b6cc4;vertical-align:middle;margin-right:6px;"></span>UV index</span>
+          <span><span style="display:inline-block;width:12px;height:12px;background:var(--night-shade);border:1px solid var(--line);vertical-align:middle;margin-right:6px;"></span>Night hours</span>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Daily observations</h2>
+          <div class="card-meta">Archive statistics for the past 24 hours</div>
+        </div>
+        <table class="obs-table">
+          <tbody>
+            <tr><th>Average temperature</th><td>$day.outTemp.avg</td><td class="muted">24-hour mean</td></tr>
+            <tr><th>Max rain rate</th><td>$day.rainRate.max</td><td class="muted">$day.rainRate.maxtime</td></tr>
+            <tr><th>Average barometer</th><td>$day.barometer.avg</td><td class="muted">Mean sea level</td></tr>
+            <tr><th>Average humidity</th><td>$day.outHumidity.avg</td><td class="muted">24-hour mean</td></tr>
+          </tbody>
+        </table>
+      </section>
+    </div>
+  </main>
+
+  ## Client-side Crosshair & Sample Data Script
+  <script id="glance-data" type="application/json">
+  [
+    #set $first = True
+    #if $recs and len($recs) > 0
+      #for $r in $recs
+        #set $r_ts = $ai_cards.get_raw($r, 'dateTime')
+        #if $r_ts is not None
+          #if not $first#,#end if#
+          #set $first = False
+          #set $tv = $ai_cards.get_raw($r, 'outTemp')
+          #set $dv = $ai_cards.get_raw($r, 'dewpoint')
+          #set $hv = $ai_cards.get_raw($r, 'outHumidity')
+          #set $wv = $ai_cards.get_raw($r, 'windSpeed')
+          #set $gv = $ai_cards.get_raw($r, 'windGust')
+          #set $wdir = $ai_cards.get_wind_dir($r)
+          #set $rv = $ai_cards.get_raw($r, 'rain')
+          #set $bv = $ai_cards.get_raw($r, 'barometer')
+          {
+            "ts": $int($r_ts),
+            "time": "$ai_cards.get_time($r_ts, '%a %-I:%M %p')",
+            "temp": #if $tv is not None#$("%.1f" % float($tv))#else#null#end if#,
+            "dew": #if $dv is not None#$("%.1f" % float($dv))#else#null#end if#,
+            "hum": #if $hv is not None#$("%.0f" % float($hv))#else#null#end if#,
+            "wind": #if $wv is not None#$("%.1f" % float($wv))#else#null#end if#,
+            "gust": #if $gv is not None#$("%.1f" % float($gv))#else#null#end if#,
+            "dir": "$wdir",
+            "rain": #if $rv is not None#$("%.2f" % float($rv))#else#0.0#end if#,
+            "baro": #if $bv is not None#$("%.3f" % float($bv))#else#null#end if#,
+            "uv": #if $uvv is not None#$("%.1f" % float($uvv))#else#null#end if#
+          }
+        #end if
+      #end for
+    #end if
+  ]
+  </script>
+
+  <script>
+  (function(){
+    var dataEl = document.getElementById('glance-data');
+    var data = [];
+    if (dataEl) {
+      try { data = JSON.parse(dataEl.textContent || dataEl.innerText || '[]'); } catch(e) { data = []; }
+    }
+    var svg = document.getElementById('glance-svg');
+    var crosshair = document.getElementById('glance-crosshair');
+    var container = document.getElementById('glance-container');
+
+    var grTime = document.getElementById('gr-time');
+    var grTemp = document.getElementById('gr-temp');
+    var grDew = document.getElementById('gr-dew');
+    var grHum = document.getElementById('gr-hum');
+    var grWind = document.getElementById('gr-wind');
+    var grRain = document.getElementById('gr-rain');
+    var grBaro = document.getElementById('gr-baro');
+    var grUv = document.getElementById('gr-uv');
+
+    if (!svg || !crosshair || !data.length) return;
+
+    var L = 55, PW = 905;
+    var t0 = $t0_ts;
+    var t1 = $now_ts;
+    if (t1 <= t0) t1 = t0 + 86400;
+
+    function handleMove(evt) {
+      var rect = svg.getBoundingClientRect();
+      var clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+      var svgX = (clientX - rect.left) * (1000 / rect.width);
+
+      if (svgX < L || svgX > (L + PW)) {
+        crosshair.style.display = 'none';
+        return;
+      }
+
+      crosshair.setAttribute('x1', svgX.toFixed(1));
+      crosshair.setAttribute('x2', svgX.toFixed(1));
+      crosshair.style.display = '';
+
+      var frac = (svgX - L) / PW;
+      var targetTs = t0 + frac * (t1 - t0);
+
+      // Find nearest sample
+      var closest = data[0];
+      var minDiff = Math.abs(data[0].ts - targetTs);
+      for (var i = 1; i < data.length; i++) {
+        var diff = Math.abs(data[i].ts - targetTs);
+        if (diff < minDiff) {
+          minDiff = diff;
+          closest = data[i];
+        }
+      }
+
+      if (closest) {
+        if (grTime) grTime.textContent = closest.time;
+        if (grTemp) grTemp.textContent = closest.temp !== null ? closest.temp + '°F' : '--';
+        if (grDew) grDew.textContent = closest.dew !== null ? closest.dew + '°F' : '--';
+        if (grHum) grHum.textContent = closest.hum !== null ? closest.hum + '%' : '--';
+        if (grWind) grWind.textContent = closest.wind !== null ? (closest.wind + ' mph ' + (closest.dir || '')) : '--';
+        if (grRain) grRain.textContent = closest.rain !== null ? closest.rain + ' in' : '0.00 in';
+        if (grBaro) grBaro.textContent = closest.baro !== null ? closest.baro + ' inHg' : '--';
+        if (grUv) grUv.textContent = closest.uv !== null ? closest.uv : '--';
+      }
+    }
+
+    function handleLeave() {
+      crosshair.style.display = 'none';
+      if (grTime) grTime.textContent = 'Hover chart to inspect details';
+    }
+
+    if (container) {
+      container.addEventListener('mousemove', handleMove);
+      container.addEventListener('touchmove', handleMove, {passive: true});
+      container.addEventListener('mouseleave', handleLeave);
+      container.addEventListener('touchend', handleLeave);
+    }
+  })();
+  </script>
+
+  #include "includes/footer.inc"
+</body>
+</html>

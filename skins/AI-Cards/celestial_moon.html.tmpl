@@ -1,0 +1,87 @@
+#errorCatcher Echo
+#encoding UTF-8
+## Celestial: Moon (lunar month phase strip, quarter phases, perigee/apogee, eclipses)
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  #include "includes/head.inc"
+  <title>$Extras.station_name &mdash; Celestial: Moon</title>
+  <meta name="description" content="Lunar month phases, moonrise and moonset, perigee, apogee, supermoons, and eclipses for $station.location.">
+</head>
+<body>
+  #set global $active_nav = 'celestial'
+  #set global $celestial_tab = 'moon'
+  #include "includes/header.inc"
+
+  <main class="page">
+    <div class="page-inner">
+      <section class="page-hero">
+        <p class="eyebrow">Celestial &middot; The Moon</p>
+        <h1 class="page-title">Moon</h1>
+        <p class="page-subtitle">A full lunation from new moon to new moon, plus the Moon's orbit and eclipses</p>
+        <div class="page-kicker">
+          <span class="issued-pill">Station sky: <strong>$station.latitude_f, $station.longitude_f</strong></span>
+          <span>Source: <strong>WeeWX Almanac (weewx-skyfield)</strong></span>
+        </div>
+      </section>
+
+      #include "includes/celestial_pills.inc"
+
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Upcoming sky events</h2>
+          <div class="card-meta">Countdowns update live</div>
+        </div>
+        <div class="cel-chips" id="cel-chips">
+          <p class="muted">Calculating upcoming sky events&hellip;</p>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Lunar month</h2>
+          <div class="card-meta">Daily illuminated fraction between new moons</div>
+        </div>
+        <figure class="cel-figure">
+          <div class="cel-svg-wrap">
+            <svg id="cel-lunar" class="cel-svg" viewBox="0 0 1100 160" role="img" aria-label="Moon phase for each day of the current lunation"></svg>
+          </div>
+          <figcaption class="cel-readout" id="cel-lunar-readout" aria-live="polite"><span class="muted">Hover or tap a Moon for details</span></figcaption>
+        </figure>
+        <p class="card-footnote muted">The bright side grows from new moon to full moon and wanes afterward; the ring marks today's phase.</p>
+      </section>
+
+      <section class="grid grid-celestial-wide">
+        <article class="card">
+          <div class="card-header">
+            <h2 class="card-title">Moon today</h2>
+            <div class="card-meta">$current.dateTime.format('%A, %b %d')</div>
+          </div>
+          <div class="cel-moontoday" id="cel-moontoday">
+            <p class="muted">Loading moon ephemeris&hellip;</p>
+          </div>
+        </article>
+        <article class="card">
+          <div class="card-header">
+            <h2 class="card-title">Quarter phases</h2>
+            <div class="card-meta">Next principal lunar phases</div>
+          </div>
+          <div class="cel-event-card-body" id="cel-phases"><p class="muted">Loading lunar phases&hellip;</p></div>
+        </article>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Orbit &amp; eclipses</h2>
+          <div class="card-meta">Perigee, apogee, supermoon</div>
+        </div>
+        <div class="cel-event-card-body" id="cel-moon-events"><p class="muted">Loading lunar orbital events&hellip;</p></div>
+      </section>
+    </div>
+  </main>
+
+  <script id="AI-Cards-celestial-data" type="application/json">$ai_cards.celestial_json('moon', $almanac, $station.latitude_f, $station.longitude_f)</script>
+  <script src="js/celestial.js?v=$Extras.version"></script>
+  #include "includes/footer.inc"
+</body>
+</html>

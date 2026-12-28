@@ -1,0 +1,46 @@
+# Add this to /etc/weewx/weewx.conf (WeeWX v5 package install)
+
+# --- weewx-nws (NWS forecasts and active alerts) ---
+# The installer normally writes this section. It forecasts for the station's
+# [Station] latitude/longitude; lid/foid are NOT weewx-nws options.
+[NWS]
+    data_binding = nws_binding
+    # NWS asks API clients to identify themselves; a contact address is ideal.
+    User-Agent = "AI-Cards (your-contact@example.com)"
+
+# --- weewx-xtide (tides) ---
+[XTide]
+    location = "Seavey Island, Portsmouth Harbor, New Hampshire"
+    # prog = /usr/local/bin/tide
+    # days = 7
+
+# If the installer didn't already add these:
+[DataBindings]
+    [[nws_binding]]
+        database = nws_sqlite
+        table_name = archive
+        manager = weewx.manager.Manager
+        schema = user.nws.schema
+
+[Databases]
+    [[nws_sqlite]]
+        database_name = nws.sdb
+        driver = weedb.sqlite
+
+# --- Report (skin) ---
+[StdReport]
+    [[AICardsReport]]
+        skin = AI-Cards
+        enable = true
+        # For Ubuntu package installs, a common target is /var/www/html/weewx
+        # Use a separate folder while testing:
+        HTML_ROOT = AI-Cards
+
+# NOTE: weewx-nws provides forecast/alert data ($nwsforecast), the drawn
+# forecast icons and the $nwsskin formatting helpers. The skin's search list
+# includes user.xtide.XTideVariables, user.nws.NWSForecastVariables,
+# user.nwsskin.NWSSkin, and user.ai_cards_extensions.AICardsExtensions.
+# `sudo weectl extension install` installs bin/user/ai_cards_extensions.py into
+# your WeeWX user module directory (normally /etc/weewx/bin/user/) and adds the
+# [[AICardsReport]] stanza to weewx.conf automatically; this snippet is only a
+# reference for the companion [NWS] / [XTide] settings.

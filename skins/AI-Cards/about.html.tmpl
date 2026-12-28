@@ -1,0 +1,97 @@
+#errorCatcher Echo
+#encoding UTF-8
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  #include "includes/head.inc"
+  <title>$Extras.station_name &mdash; About</title>
+  <meta name="description" content="About this weather station and site.">
+</head>
+<body>
+  #set global $active_nav = 'about'
+  #include "includes/header.inc"
+  <main class="page">
+    <div class="page-inner">
+      <section class="page-hero">
+        <p class="eyebrow">About this station</p>
+        <h1 class="page-title">$Extras.station_name</h1>
+        <p class="page-subtitle">Station details and data sources for this WeeWX site.</p>
+      </section>
+
+      <section class="grid grid-about">
+        <article class="card">
+          <div class="card-header">
+            <h2 class="card-title">Data &amp; credits</h2>
+          </div>
+          <div class="prose">
+            <p>This site is powered by <strong>WeeWX</strong> ($station.version) and the <strong>AI-Cards</strong> skin (an original, Palo Alto Weather-inspired design).</p>
+            <p><strong>Local observations:</strong> $station.hardware weather station data collected by WeeWX.</p>
+            <p><strong>Forecasts &amp; Alerts:</strong> National Weather Service data via <code>weewx-nws</code> (office <code>$Extras.nws_office</code>, zone <code>$Extras.nws_lid</code>).</p>
+            <p><strong>Tides:</strong> Tide predictions via <code>weewx-xtide</code> for <em>$Extras.tide_location_label</em>.</p>
+          </div>
+
+          <h3 style="font-size: 0.95rem; font-weight: 700; margin: 20px 0 10px; color: var(--text);">Loaded WeeWX Extensions</h3>
+          <p class="muted" style="margin: 0 0 10px; font-size: 0.85rem;">Extension names, versions, and descriptions come from <code>weectl extension list</code>. Authors and GitHub repositories are credited where known.</p>
+          #if $varExists('installed_extensions') and len($installed_extensions) > 0
+            <div class="credits-wrap">
+              <table class="credits-table">
+                <thead>
+                  <tr>
+                    <th>Extension</th>
+                    <th>Version</th>
+                    <th>Description</th>
+                    <th>Author</th>
+                    <th>Repository / Link</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  #for $ext in $installed_extensions
+                    <tr>
+                      <td><strong>$nwsskin.esc($ext.name)</strong></td>
+                      <td>#if $ext.version#$nwsskin.esc($ext.version)#else#&mdash;#end if#</td>
+                      <td>#if $ext.description#$nwsskin.esc($ext.description)#else#&mdash;#end if#</td>
+                      <td>#if $ext.author#$nwsskin.esc($ext.author)#else#&mdash;#end if#</td>
+                      <td class="url-cell">
+                        #if $ext.github
+                          <a href="$nwsskin.esc($ext.github)" target="_blank" rel="noopener">GitHub</a>#if $ext.url and $ext.url != $ext.github# <span class="muted">&middot;</span> <a href="$nwsskin.esc($ext.url)" target="_blank" rel="noopener">Docs</a>#end if#
+                        #else if $ext.url
+                          <a href="$nwsskin.esc($ext.url)" target="_blank" rel="noopener">$nwsskin.esc($ext.url)</a>
+                        #else
+                          &mdash;
+                        #end if
+                      </td>
+                    </tr>
+                  #end for
+                </tbody>
+              </table>
+            </div>
+          #else
+            <p class="muted">No dynamic extension metadata returned by WeeWX startup.</p>
+          #end if
+
+          <p class="muted" style="margin-top: 16px; font-size: 0.82rem;">Design inspired by the layout and clarity of Palo Alto Weather; no Palo Alto Weather assets or text were copied.</p>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h2 class="card-title">Station</h2>
+          </div>
+          <table class="obs-table">
+            <tbody>
+              <tr><th>Location</th><td>$station.location</td></tr>
+              <tr><th>Latitude</th><td>$station.latitude_f</td></tr>
+              <tr><th>Longitude</th><td>$station.longitude_f</td></tr>
+              <tr><th>Altitude</th><td>$station.altitude</td></tr>
+              <tr><th>Hardware</th><td>$station.hardware</td></tr>
+              <tr><th>WeeWX version</th><td>$station.version</td></tr>
+              <tr><th>Server uptime</th><td>$station.os_uptime</td></tr>
+              <tr><th>WeeWX uptime</th><td>$station.uptime</td></tr>
+            </tbody>
+          </table>
+        </article>
+      </section>
+    </div>
+  </main>
+  #include "includes/footer.inc"
+</body>
+</html>

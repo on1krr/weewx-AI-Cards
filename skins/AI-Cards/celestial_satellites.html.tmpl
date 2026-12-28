@@ -1,0 +1,96 @@
+#errorCatcher Echo
+#encoding UTF-8
+## Celestial: Satellites (next visible pass chart, pass roster, comets)
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  #include "includes/head.inc"
+  <title>$Extras.station_name &mdash; Celestial: Satellites</title>
+  <meta name="description" content="Next visible satellite pass, pass roster, and comets for $station.location.">
+</head>
+<body>
+  #set global $active_nav = 'celestial'
+  #set global $celestial_tab = 'satellites'
+  #include "includes/header.inc"
+
+  <main class="page">
+    <div class="page-inner">
+      <section class="page-hero">
+        <p class="eyebrow">Celestial &middot; Satellites &amp; Comets</p>
+        <h1 class="page-title">Satellites</h1>
+        <p class="page-subtitle">Visible passes overhead, illuminated by the Sun while the sky is still dark</p>
+        <div class="page-kicker">
+          <span class="issued-pill">Station sky: <strong>$station.latitude_f, $station.longitude_f</strong></span>
+          <span>Source: <strong>WeeWX Almanac / weewx-skyfield (CelesTrak elements)</strong></span>
+        </div>
+      </section>
+
+      #include "includes/celestial_pills.inc"
+
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Upcoming sky events</h2>
+          <div class="card-meta">Countdowns update live</div>
+        </div>
+        <div class="cel-chips" id="cel-chips">
+          <p class="muted">Calculating upcoming sky events&hellip;</p>
+        </div>
+      </section>
+
+      <section class="grid grid-celestial-wide">
+        <article class="card">
+          <div class="card-header">
+            <h2 class="card-title">Next visible pass</h2>
+            <div class="card-meta">Track across the sky dome</div>
+          </div>
+          <figure class="cel-figure">
+            <div class="cel-svg-wrap">
+              <svg id="cel-passchart" class="cel-svg" viewBox="0 0 680 640" role="img" aria-label="Sky path of the next visible satellite pass"></svg>
+            </div>
+            <figcaption class="cel-readout" id="cel-passchart-readout" aria-live="polite"><span class="muted">Hover or tap the track for details</span></figcaption>
+          </figure>
+          <div id="cel-sat-summary" style="margin-top: 12px;">
+            <p class="muted">Loading pass summary&hellip;</p>
+          </div>
+        </article>
+        <article class="card">
+          <div class="card-header">
+            <h2 class="card-title">Satellites above the horizon now</h2>
+            <div class="card-meta">Live topocentric position</div>
+          </div>
+          <div class="cel-table-wrap" id="cel-bodies">
+            <p class="muted">Loading body positions&hellip;</p>
+          </div>
+          <p class="card-footnote muted">A satellite is visible when it is illuminated by the Sun and the observer is in twilight or darkness. Orbital elements are refreshed by weewx-skyfield from CelesTrak.</p>
+        </article>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Pass roster</h2>
+          <div class="card-meta">Coming visible and overhead passes</div>
+        </div>
+        <div class="cel-table-wrap" id="cel-sat-table">
+          <p class="muted">Loading satellite pass roster&hellip;</p>
+        </div>
+        <p class="card-footnote muted">Configure tracked satellites under <code>[Skyfield] [[Satellites]]</code> in <code>weewx.conf</code>.</p>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Comets</h2>
+          <div class="card-meta">Configured comet ephemerides</div>
+        </div>
+        <div class="cel-table-wrap" id="cel-comet-table">
+          <p class="muted">Loading comet data&hellip;</p>
+        </div>
+        <p class="card-footnote muted">Configure comets under <code>[Skyfield] [[Comets]]</code> in <code>weewx.conf</code>.</p>
+      </section>
+    </div>
+  </main>
+
+  <script id="AI-Cards-celestial-data" type="application/json">$ai_cards.celestial_json('satellites', $almanac, $station.latitude_f, $station.longitude_f)</script>
+  <script src="js/celestial.js?v=$Extras.version"></script>
+  #include "includes/footer.inc"
+</body>
+</html>

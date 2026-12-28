@@ -1,0 +1,88 @@
+#errorCatcher Echo
+#encoding UTF-8
+## Celestial: Planets (heliocentric orrery and geocentric rise/transit/set table)
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  #include "includes/head.inc"
+  <title>$Extras.station_name &mdash; Celestial: Planets</title>
+  <meta name="description" content="Solar system positions, elongations, magnitudes, and planet rise and set times for $station.location.">
+</head>
+<body>
+  #set global $active_nav = 'celestial'
+  #set global $celestial_tab = 'planets'
+  #include "includes/header.inc"
+
+  <main class="page">
+    <div class="page-inner">
+      <section class="page-hero">
+        <p class="eyebrow">Celestial &middot; Solar System</p>
+        <h1 class="page-title">Planets</h1>
+        <p class="page-subtitle">Where the eight planets are today, from the Sun outward and from our sky</p>
+        <div class="page-kicker">
+          <span class="issued-pill">Station sky: <strong>$station.latitude_f, $station.longitude_f</strong></span>
+          <span>Source: <strong>WeeWX Almanac (weewx-skyfield)</strong></span>
+        </div>
+      </section>
+
+      #include "includes/celestial_pills.inc"
+
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Upcoming sky events</h2>
+          <div class="card-meta">Countdowns update live</div>
+        </div>
+        <div class="cel-chips" id="cel-chips">
+          <p class="muted">Calculating upcoming sky events&hellip;</p>
+        </div>
+      </section>
+
+      <section class="grid grid-celestial-wide">
+        <article class="card">
+          <div class="card-header">
+            <h2 class="card-title">Solar system plan</h2>
+            <div class="card-meta">Heliocentric longitude; spokes connect Earth to each planet</div>
+          </div>
+          <figure class="cel-figure">
+            <div class="cel-svg-wrap">
+              <svg id="cel-orrery" class="cel-svg" viewBox="0 0 680 600" role="img" aria-label="Plan of the solar system showing current heliocentric longitudes"></svg>
+            </div>
+            <figcaption class="cel-readout" id="cel-orrery-readout" aria-live="polite"><span class="muted">Hover or tap a planet for details</span></figcaption>
+          </figure>
+          <p class="card-footnote muted">Orbit radii use a logarithmic scale so the inner and outer planets fit in one view; the dashed line points to 0° ecliptic longitude (vernal equinox).</p>
+        </article>
+        <article class="card">
+          <div class="card-header">
+            <h2 class="card-title">Planets above the horizon now</h2>
+            <div class="card-meta">Topocentric altitude &amp; azimuth</div>
+          </div>
+          <div class="cel-table-wrap" id="cel-bodies">
+            <p class="muted">Loading body positions&hellip;</p>
+          </div>
+          <div class="cel-legend" style="margin-top: 12px;">
+            <span><i class="cel-dot" style="background: var(--cel-sun);"></i> Sun</span>
+            <span><i class="cel-dot" style="background: var(--cel-moon);"></i> Moon</span>
+            <span><i class="cel-dot" style="background: var(--cel-earth);"></i> Planet</span>
+            <span><i class="cel-dot" style="background: var(--cel-brass);"></i> Satellite</span>
+          </div>
+        </article>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Geocentric planet table</h2>
+          <div class="card-meta">Rise, transit, set &amp; elongation</div>
+        </div>
+        <div class="cel-table-wrap" id="cel-planet-table">
+          <p class="muted">Loading planet ephemeris&hellip;</p>
+        </div>
+        <p class="card-footnote muted">Elongation is the angular separation from the Sun as seen from Earth; greatest elongation is the best time to view Venus or Mercury.</p>
+      </section>
+    </div>
+  </main>
+
+  <script id="AI-Cards-celestial-data" type="application/json">$ai_cards.celestial_json('planets', $almanac, $station.latitude_f, $station.longitude_f)</script>
+  <script src="js/celestial.js?v=$Extras.version"></script>
+  #include "includes/footer.inc"
+</body>
+</html>

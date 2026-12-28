@@ -1,0 +1,102 @@
+#errorCatcher Echo
+#encoding UTF-8
+## Celestial: Sun (analemma, today's solar arc, seasons and solar-time facts)
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  #include "includes/head.inc"
+  <title>$Extras.station_name &mdash; Celestial: Sun</title>
+  <meta name="description" content="Solar analemma, today's Sun path, seasons, and equation of time for $station.location.">
+</head>
+<body>
+  #set global $active_nav = 'celestial'
+  #set global $celestial_tab = 'sun'
+  #include "includes/header.inc"
+
+  <main class="page">
+    <div class="page-inner">
+      <section class="page-hero">
+        <p class="eyebrow">Celestial &middot; The Sun</p>
+        <h1 class="page-title">Sun</h1>
+        <p class="page-subtitle">The analemma, today's solar arc, and the changing seasons at $station.location</p>
+        <div class="page-kicker">
+          <span class="issued-pill">Station sky: <strong>$station.latitude_f, $station.longitude_f</strong></span>
+          <span>Source: <strong>WeeWX Almanac (weewx-skyfield)</strong></span>
+        </div>
+      </section>
+
+      #include "includes/celestial_pills.inc"
+
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Upcoming sky events</h2>
+          <div class="card-meta">Countdowns update live</div>
+        </div>
+        <div class="cel-chips" id="cel-chips">
+          <p class="muted">Calculating upcoming sky events&hellip;</p>
+        </div>
+      </section>
+
+      <section class="grid grid-celestial-wide">
+        <article class="card">
+          <div class="card-header">
+            <h2 class="card-title">Sun today</h2>
+            <div class="card-meta">$current.dateTime.format('%A, %b %d')</div>
+          </div>
+          <div class="cel-suntoday" id="cel-suntoday">
+            <p class="muted">Loading sun ephemeris&hellip;</p>
+          </div>
+        </article>
+        <article class="card">
+          <div class="card-header">
+            <h2 class="card-title">Equinoxes &amp; solstices</h2>
+            <div class="card-meta">Next four seasonal markers</div>
+          </div>
+          <div class="cel-event-card-body" id="cel-seasons"><p class="muted">Loading seasonal events&hellip;</p></div>
+        </article>
+      </section>
+
+      <section class="grid grid-celestial-pair">
+        <article class="card">
+          <div class="card-header">
+            <h2 class="card-title">Solar analemma</h2>
+            <div class="card-meta">Weekly noon Sun positions through the year</div>
+          </div>
+          <figure class="cel-figure">
+            <div class="cel-svg-wrap">
+              <svg id="cel-analemma" class="cel-svg" viewBox="0 0 720 400" role="img" aria-label="Solar analemma: noon altitude and azimuth by week"></svg>
+            </div>
+            <figcaption class="cel-readout" id="cel-analemma-readout" aria-live="polite"><span class="muted">Hover or tap a mark for details</span></figcaption>
+          </figure>
+          <p class="card-footnote muted">The figure-eight trace combines the Sun's seasonal declination change with the equation of time, sampled at local noon each week.</p>
+        </article>
+        <article class="card">
+          <div class="card-header">
+            <h2 class="card-title">Today's Sun path</h2>
+            <div class="card-meta">$current.dateTime.format('%A, %b %d')</div>
+          </div>
+          <figure class="cel-figure">
+            <div class="cel-svg-wrap">
+              <svg id="cel-sunpath" class="cel-svg" viewBox="0 0 720 300" role="img" aria-label="Today's solar altitude by clock time"></svg>
+            </div>
+            <figcaption class="cel-readout" id="cel-sunpath-readout" aria-live="polite"><span class="muted">Hover or tap a mark for details</span></figcaption>
+          </figure>
+        </article>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Solar time &amp; orbit</h2>
+          <div class="card-meta">Clock vs. Sun</div>
+        </div>
+        <div id="cel-sun-facts"><p class="muted">Loading solar facts&hellip;</p></div>
+        <p class="card-footnote muted">The equation of time is the difference between apparent solar time and mean local clock time; Earth's orbit is slightly elliptical.</p>
+      </section>
+    </div>
+  </main>
+
+  <script id="AI-Cards-celestial-data" type="application/json">$ai_cards.celestial_json('sun', $almanac, $station.latitude_f, $station.longitude_f)</script>
+  <script src="js/celestial.js?v=$Extras.version"></script>
+  #include "includes/footer.inc"
+</body>
+</html>

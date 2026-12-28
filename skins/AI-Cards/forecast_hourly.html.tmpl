@@ -1,0 +1,352 @@
+#errorCatcher Echo
+#encoding UTF-8
+## Hourly forecast page (National Weather Service via weewx-nws)
+## Hour text, icons and value formatting come from the extension's own
+## tags/helpers; cards, pills and trend charts keep the AI-Cards presentation.
+#import time
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  #include "includes/head.inc"
+  <title>$Extras.station_name &mdash; Hourly Forecast</title>
+  <meta name="description" content="National Weather Service hourly forecast for $station.location.">
+</head>
+<body>
+  #set global $active_nav = 'hourly'
+  #include "includes/header.inc"
+
+  <main class="page">
+    <div class="page-inner">
+      <section class="page-hero">
+        <p class="eyebrow">National Weather Service &middot; $Extras.nws_lid_desc</p>
+        <h1 class="page-title">Hourly Forecast</h1>
+        <p class="page-subtitle">$station.location</p>
+        <div class="page-kicker">
+          #set $records = []
+          #set $tabs = []
+          #if $varExists('nwsforecast')
+            #try
+              #set $records = $nwsforecast.one_hour_forecasts()
+            #except
+              #set $records = []
+            #end try
+            #if len($records) > 0
+              #try
+                #set $tabs = $nwsforecast.hour_days($records)
+              #except
+                #set $tabs = []
+              #end try
+            #end if
+          #end if
+          <span class="issued-pill">
+            Issued
+            #if len($records) > 0
+              $records[0].generatedTime
+            #else
+              unavailable
+            #end if
+          </span>
+          <span>Source: <strong>weewx-nws (NWS hourly forecast)</strong></span>
+        </div>
+      </section>
+
+      #include "includes/forecast_pills.inc"
+
+      #if $records
+        <section class="card">
+          <div class="card-header">
+            <h2 class="card-title">Next 12 hours</h2>
+            <div class="card-meta">NWS hour-by-hour outlook</div>
+          </div>
+          <div class="hcards">
+            #for $h in $records[:12]
+              <div class="hcard">
+                <div class="ht">$nwsskin.hm($h.startTime, '%-I %p')</div>
+                <div class="hicon-glyph">
+                  #if $h.iconUrl
+                    $nwsforecast.icon($h.iconUrl, 'wxi')
+                  #end if
+                </div>
+                <div class="hicon">$nwsskin.esc($h.shortForecast)</div>
+                <div class="htemp">$nwsskin.num_cell($h.outTemp)</div>
+                <div class="hpop">$nwsskin.pop_cell($h)</div>
+                <div class="hmeta">
+                  $nwsskin.wind_text($h, $unit.label.windSpeed)<br>
+                  Dew point $nwsskin.num_cell($h.dewpoint)
+                </div>
+              </div>
+            #end for
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <h2 class="card-title">Hour by hour this week</h2>
+            <div class="card-meta">Temperature, dew point and rain chance trends</div>
+          </div>
+
+          <div class="trend-tabs" role="tablist" aria-label="Trend chart range">
+            <button type="button" class="trend-tab is-active" data-trend-view="24" aria-selected="true">24 hours</button>
+            <button type="button" class="trend-tab" data-trend-view="72" aria-selected="false">72 hours</button>
+            <button type="button" class="trend-tab" data-trend-view="120" aria-selected="false">120 hours</button>
+            <button type="button" class="trend-tab" data-trend-view="144" aria-selected="false">144 hours</button>
+          </div>
+
+          #set $trend_ranges = [24, 72, 120, 144]
+          #set $panel_idx = 0
+          #for $hrs in $trend_ranges
+            #set $chart = $records[:$hrs]
+            #set $tvals = []
+            #set $dvals = []
+            #for $p in $chart
+              #if $p.outTemp.raw is not None
+                #silent $tvals.append(float($p.outTemp.raw))
+              #end if
+              #if $p.dewpoint.raw is not None
+                #silent $dvals.append(float($p.dewpoint.raw))
+              #end if
+            #end for
+            <div class="trend-panel#if $panel_idx == 0# is-active#end if#" data-trend-panel="$hrs">
+            #if len($tvals) > 0
+              #set $ymin = min($tvals + ($dvals if len($dvals) > 0 else $tvals))
+              #set $ymax = max($tvals + ($dvals if len($dvals) > 0 else $tvals))
+              #if $ymax == $ymin
+                #set $ymax = $ymin + 1
+              #end if
+              #set $pad = ($ymax - $ymin) * 0.15
+              #set $ymin = $ymin - $pad
+              #set $ymax = $ymax + $pad
+              #set $W = 1000
+              #set $H = 260
+              #set $L = 45
+              #set $R = 55
+              #set $T = 15
+              #set $B = 35
+              #set $PW = $W - $L - $R
+              #set $PH = $H - $T - $B
+              #set $right_x_s = "%.1f" % ($W - $R + 8)
+              #set $gx2 = $W - $R
+              #set $y2line_s = "%.1f" % ($T + $PH)
+              #set $n = len($chart)
+              #if $n < 2
+                #set $n = 2
+              #end if
+              #if $hrs <= 24
+                #set $barw = 14.0
+                #set $dotr = 3.0
+                #set $label_every = 2
+              #else if $hrs <= 72
+                #set $barw = 6.0
+                #set $dotr = 1.8
+                #set $label_every = 6
+              #else if $hrs <= 120
+                #set $barw = 4.0
+                #set $dotr = 1.2
+                #set $label_every = 12
+              #else
+                #set $barw = 3.0
+                #set $dotr = 1.0
+                #set $label_every = 24
+              #end if
+              #set $barw_s = "%.1f" % $barw
+              #set $dotr_s = "%.1f" % $dotr
+
+              <div class="trend-graph-wrap">
+                <svg viewBox="0 0 1000 260" role="img" aria-label="Hourly temperature and rain chance trend for the next $hrs hours" style="width:100%;height:auto;display:block;">
+                  <rect x="0" y="0" width="1000" height="260" fill="transparent"/>
+                  ## grid lines, left temperature scale, right precipitation probability scale
+                  #for $g in range(5)
+                    #set $gy = $T + ($PH * $g / 4.0)
+                    #set $gv = $ymax - (($ymax - $ymin) * $g / 4.0)
+                    #set $popv = 100 - ($g * 25)
+                    #set $gy_label = $gy + 4
+                    #set $gy_s = "%.1f" % $gy
+                    #set $gy_label_s = "%.1f" % $gy_label
+                    #set $gv_s = "%.0f" % $gv
+                    <line x1="$L" y1="$gy_s" x2="$gx2" y2="$gy_s" stroke="var(--line)" stroke-width="1" />
+                    <text x="6" y="$gy_label_s" font-size="11" fill="var(--muted)">$gv_s&deg;</text>
+                    <text x="$right_x_s" y="$gy_label_s" text-anchor="start" font-size="11" fill="var(--muted)">$popv%</text>
+                  #end for
+                  <line x1="$gx2" y1="$T" x2="$gx2" y2="$y2line_s" stroke="var(--line)" stroke-width="1" />
+
+                  ## pop bars
+                  #set $idx = 0
+                  #for $p in $chart
+                    #if $p.pop.raw is not None
+                      #set $x = $L + ($PW * $idx / float($n - 1))
+                      #set $bh = ($PH * float($p.pop.raw) / 100.0)
+                      #set $y = $T + $PH - $bh
+                      #set $bx = $x - ($barw / 2.0)
+                      #set $bx_s = "%.1f" % $bx
+                      #set $y_s = "%.1f" % $y
+                      #set $bh_s = "%.1f" % $bh
+                      <rect x="$bx_s" y="$y_s" width="$barw_s" height="$bh_s" fill="rgba(95,168,216,0.25)" stroke="rgba(95,168,216,0.35)" />
+                    #end if
+                    #set $idx = $idx + 1
+                  #end for
+
+                  ## dew point line
+                  #set $pts = []
+                  #set $idx = 0
+                  #for $p in $chart
+                    #if $p.dewpoint.raw is not None
+                      #set $x = $L + ($PW * $idx / float($n - 1))
+                      #set $yy = $T + $PH - (($p.dewpoint.raw - $ymin) / ($ymax - $ymin) * $PH)
+                      #set $pt = "%.1f,%.1f" % ($x, $yy)
+                      #silent $pts.append($pt)
+                    #end if
+                    #set $idx = $idx + 1
+                  #end for
+                  #if len($pts) > 1
+                    #set $pts_str = ' '.join($pts)
+                    <polyline fill="none" stroke="#7aa36a" stroke-width="2" stroke-dasharray="5 4" points="$pts_str" />
+                  #end if
+
+                  ## temp line
+                  #set $pts = []
+                  #set $idx = 0
+                  #for $p in $chart
+                    #if $p.outTemp.raw is not None
+                      #set $x = $L + ($PW * $idx / float($n - 1))
+                      #set $yy = $T + $PH - (($p.outTemp.raw - $ymin) / ($ymax - $ymin) * $PH)
+                      #set $pt = "%.1f,%.1f" % ($x, $yy)
+                      #silent $pts.append($pt)
+                    #end if
+                    #set $idx = $idx + 1
+                  #end for
+                  #if len($pts) > 1
+                    #set $pts_str = ' '.join($pts)
+                    <polyline fill="none" stroke="#e2a85a" stroke-width="2.5" points="$pts_str" />
+                  #end if
+
+                  ## points + labels
+                  #set $idx = 0
+                  #for $p in $chart
+                    #set $x = $L + ($PW * $idx / float($n - 1))
+                    #if $p.outTemp.raw is not None
+                      #set $yy = $T + $PH - (($p.outTemp.raw - $ymin) / ($ymax - $ymin) * $PH)
+                      #set $cx_s = "%.1f" % $x
+                      #set $cy_s = "%.1f" % $yy
+                      <circle cx="$cx_s" cy="$cy_s" r="$dotr_s" fill="#e2a85a" />
+                    #end if
+                    #if $idx % $label_every == 0
+                      #set $ly = $H - 8
+                      #set $lx_s = "%.1f" % $x
+                      <text x="$lx_s" y="$ly" text-anchor="middle" font-size="10" fill="var(--muted)">
+                        #if $p.startTime
+                          #if $hrs > 24
+                            $p.startTime.format('%a %-I%p')
+                          #else
+                            $p.startTime.format('%-I%p')
+                          #end if
+                        #end if
+                      </text>
+                    #end if
+                    #set $idx = $idx + 1
+                  #end for
+                </svg>
+              </div>
+              <div class="legend" style="margin-top:10px; display:flex; gap:16px; flex-wrap:wrap; color:var(--muted); font-size:.84rem;">
+                <span><span style="display:inline-block;width:14px;height:3px;background:#e2a85a;vertical-align:middle;margin-right:6px;"></span>Temperature</span>
+                <span><span style="display:inline-block;width:14px;height:0;border-top:2px dashed #7aa36a;vertical-align:middle;margin-right:6px;"></span>Dew point</span>
+                <span><span style="display:inline-block;width:12px;height:12px;background:rgba(95,168,216,0.25);border:1px solid rgba(95,168,216,0.35);vertical-align:middle;margin-right:6px;"></span>Rain chance</span>
+              </div>
+            #else
+              <p class="muted">Not enough forecast data to draw a $hrs-hour trend chart.</p>
+            #end if
+            </div>
+
+            #set $panel_idx = $panel_idx + 1
+          #end for
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <h2 class="card-title">Every hour</h2>
+            <div class="card-meta">One calendar day at a time &middot; $len($records) hours forecast</div>
+          </div>
+
+          <div class="trend-tabs" role="tablist" aria-label="Forecast day">
+            #for $i, $t in enumerate($tabs)
+              #set $tab_class = 'day-tab is-active' if $i == 0 else 'day-tab'
+              #set $tab_selected = 'true' if $i == 0 else 'false'
+              <button type="button" class="$tab_class" data-day="$t.key" aria-selected="$tab_selected">
+                <span class="dt1">$t.label</span><span class="dt2">$t.datestr</span>
+              </button>
+            #end for
+          </div>
+
+          #for $i, $t in enumerate($tabs)
+            #set $pane_class = 'day-pane is-active' if $i == 0 else 'day-pane'
+            #set $noon = time.mktime(($t.date.year, $t.date.month, $t.date.day, 12, 0, 0, 0, 0, -1))
+            <div class="$pane_class" data-day="$t.key">
+              #set $day_info = $ai_cards.daylight_info($noon)
+              #if $day_info.sunrise and $day_info.sunset
+                <div class="daysun">daylight $day_info.sunrise to $day_info.sunset &middot; $len($t.rows) hours forecast</div>
+              #else
+                <div class="daysun">$len($t.rows) hours forecast</div>
+              #end if
+
+              <div class="hourly-table-wrap">
+                <table class="hourly-table hourly-detail-table">
+                  <thead>
+                    <tr>
+                      <th>Hour</th>
+                      <th></th>
+                      <th></th>
+                      <th>Forecast</th>
+                      <th>Temp</th>
+                      <th>Dew pt</th>
+                      <th>Humid</th>
+                      <th>Wind</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    #for $h in $t.rows
+                      #if $ai_cards.is_night_hour($h.startTime)
+                        #set $row_class = 'hrow nightrow'
+                      #else
+                        #set $row_class = 'hrow'
+                      #end if
+                      <tr class="$row_class">
+                        <td class="hour-time">$nwsskin.hm($h.startTime, '%-I %p')</td>
+                        <td class="hr-i">
+                          #if $h.iconUrl
+                            $nwsforecast.icon($h.iconUrl, 'wxi')
+                          #end if
+                        </td>
+                        <td>$nwsskin.pop_cell($h)</td>
+                        <td>$nwsskin.esc($h.shortForecast)</td>
+                        <td>$nwsskin.num_cell($h.outTemp)</td>
+                        <td class="dim">$nwsskin.num_cell($h.dewpoint)</td>
+                        <td class="dim">$nwsskin.num_cell($h.outHumidity, '%')</td>
+                        <td class="dim wind-chip">$nwsskin.wind_cell($h, $unit.label.windSpeed)</td>
+                      </tr>
+                    #end for
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          #end for
+
+          <p class="card-footnote muted">A droplet beside an hour is its chance of measurable precipitation; NWS leaves values under 15% blank. Wind is the forecast range and the direction it blows from. Select a day to switch both the table and its daylight note.</p>
+        </section>
+      #else
+        <section class="card">
+          <div class="card-header">
+            <h2 class="card-title">Hourly forecast unavailable</h2>
+          </div>
+          <p class="muted">No NWS hourly forecast periods are available yet. Confirm <code>weewx-nws</code> is installed, the <code>[NWS]</code> section is configured, and the forecast database has completed at least one fetch.</p>
+          <ul class="checklist">
+            <li>Ensure <code>user.nws.NWSForecastVariables</code> and <code>user.nwsskin.NWSSkin</code> are in your search list.</li>
+            <li>Check system logs for <code>weewx-nws</code> polling activity.</li>
+          </ul>
+        </section>
+      #end if
+
+    </div>
+  </main>
+
+  #include "includes/footer.inc"
+</body>
+</html>

@@ -1,0 +1,438 @@
+#errorCatcher Echo
+#encoding UTF-8
+## Tides page (weewx-xtide predictions)
+#import time
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  #include "includes/head.inc"
+  <title>$Extras.station_name &mdash; Tides</title>
+  <meta name="description" content="Tide predictions for $Extras.tide_location_label.">
+</head>
+<body>
+  #set global $active_nav = 'tides'
+  #include "includes/header.inc"
+  <main class="page">
+    <div class="page-inner">
+      <section class="page-hero">
+        <p class="eyebrow">Tide predictions</p>
+        <h1 class="page-title">Tides</h1>
+        <p class="page-subtitle">$Extras.tide_location_label</p>
+      </section>
+
+      #include "includes/forecast_pills.inc"
+
+      #set $xt_events = []
+      #try
+        #set $xt_events = $xtide.events()
+      #except
+        #set $xt_events = []
+      #end try
+
+      #if $xt_events and len($xt_events) > 0
+        #set $today_str = $current.dateTime.format('%Y-%m-%d')
+        #set $todays = []
+        #for $e in $xt_events
+          #try
+            #set $e_day = $e.dateTime.format('%Y-%m-%d')
+          #except
+            #set $e_day = ''
+          #end try
+          #if $e_day == $today_str
+            #silent $todays.append($e)
+          #end if
+        #end for
+
+        #set $next_event = None
+        #set $now_ts = int($current.dateTime.raw)
+        #for $e in $xt_events
+          #try
+            #set $e_ts = int($e.dateTime.raw)
+          #except
+            #set $e_ts = 0
+          #end try
+          #if $next_event is None and $e_ts >= $now_ts
+            #set $next_event = $e
+          #end if
+        #end for
+
+        <section class="grid grid-tide-top">
+          <article class="card">
+            <div class="card-header">
+              <h2 class="card-title">Today's tides</h2>
+              <div class="card-meta">$current.dateTime.format('%A, %b %d')</div>
+            </div>
+
+            #if len($todays) > 0
+              <table class="obs-table tide-table">
+                <thead>
+                  <tr><th>Event</th><th>Time</th><th>Height</th></tr>
+                </thead>
+                <tbody>
+                  #for $e in $todays
+                    <tr>
+                      <td>$e.eventType</td>
+                      <td>$e.dateTime.format('%-I:%M %p')</td>
+                      <td>$e.level</td>
+                    </tr>
+                  #end for
+                </tbody>
+              </table>
+            #else
+              <p class="muted">No tide events found for today in the current XTide dataset.</p>
+            #end if
+          </article>
+
+          <article class="card">
+            <div class="card-header">
+              <h2 class="card-title">Next tide</h2>
+              <div class="card-meta">
+                #try
+                  #if $xt_events and len($xt_events) > 0
+                    $xt_events[0].location
+                  #else
+                    $Extras.tide_location_label
+                  #end if
+                #except
+                  $Extras.tide_location_label
+                #end try
+              </div>
+            </div>
+
+            <div class="tide-status-stack">
+              <div class="tide-status-block">
+                <div class="sun-label">Current</div>
+                <div class="tide-next-main">
+                  <span class="tide-next-type" id="tide-current-level">--</span>
+                  <span class="tide-next-height" id="tide-current-dir">Loading...</span>
+                </div>
+                <div class="muted" id="tide-current-time">As of $current.dateTime.format('%-I:%M %p')</div>
+              </div>
+
+              <div class="tide-status-block">
+                <div class="sun-label">Upcoming</div>
+                #if $next_event
+                  <div class="tide-next-main">
+                    <span class="tide-next-type">$next_event.eventType</span>
+                    <span class="tide-next-height">$next_event.level</span>
+                  </div>
+                  <div class="muted">$next_event.dateTime.format('%A, %b %d at %-I:%M %p')</div>
+                #else
+                  <p class="muted" style="margin:0;">No upcoming tide event was found in the current XTide dataset.</p>
+                #end if
+              </div>
+            </div>
+          </article>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <h2 class="card-title">Upcoming tide events</h2>
+            <div class="card-meta">High and low tide levels and times</div>
+          </div>
+
+          #if $xt_events and len($xt_events) > 0
+            ## Build a simple SVG events graph from upcoming events
+            #set $evs = []
+            #for $e in $xt_events
+              #if len($evs) < 16
+                #silent $evs.append($e)
+              #end if
+            #end for
+            #if len($evs) > 1
+              #set $vals = []
+              #set $times = []
+              #for $e in $evs
+                #try
+                  #set $lvl = float($e.level.raw)
+                  #set $ets = float($e.dateTime.raw)
+                  #silent $vals.append($lvl)
+                  #silent $times.append($ets)
+                #except
+                  #pass
+                #end try
+              #end for
+              #if len($vals) > 1
+                #set $vmin = min($vals)
+                #set $vmax = max($vals)
+                #if $vmax == $vmin
+                  #set $vmax = $vmin + 1
+                #end if
+                #set $tmin = min($times)
+                #set $tmax = max($times)
+                #if $tmax == $tmin
+                  #set $tmax = $tmin + 3600
+                #end if
+                #set $W = 1000
+                #set $H = 320
+                #set $L = 55
+                #set $R = 25
+                #set $T = 25
+                #set $B = 45
+                #set $PW = $W - $L - $R
+                #set $PH = $H - $T - $B
+                #set $pad = ($vmax - $vmin) * 0.18
+                #set $vmin2 = $vmin - $pad
+                #set $vmax2 = $vmax + $pad
+
+                <div class="tide-graph-wrap">
+                  <svg viewBox="0 0 1000 320" role="img" aria-label="Upcoming tide events graph" class="AI-Cards-tide-events-svg" data-tmin="$("%.0f" % $tmin)" data-tmax="$("%.0f" % $tmax)" data-l="$L" data-pw="$PW" style="width:100%;height:auto;display:block;">
+                    <rect x="0" y="0" width="1000" height="320" fill="transparent"/>
+                    #for $g in range(5)
+                      #set $gy = $T + ($PH * $g / 4.0)
+                      #set $gv = $vmax2 - (($vmax2 - $vmin2) * $g / 4.0)
+                      #set $gx2 = $W - $R
+                      #set $gy_s = "%.1f" % $gy
+                      #set $gv_s = "%.1f" % $gv
+                      #set $gyl_s = "%.1f" % ($gy + 4)
+                      <line x1="$L" y1="$gy_s" x2="$gx2" y2="$gy_s" stroke="var(--line)" stroke-width="1" />
+                      <text x="6" y="$gyl_s" font-size="11" fill="var(--muted)">$gv_s</text>
+                    #end for
+
+                    ## smooth sinusoidal-like curve connecting events (cubic Bezier segments)
+                    #set $ptsx = []
+                    #set $ptsy = []
+                    #for $e in $evs
+                      #try
+                        #set $lvl = float($e.level.raw)
+                        #set $ets = float($e.dateTime.raw)
+                        #set $x = $L + (($ets - $tmin) / ($tmax - $tmin) * $PW)
+                        #set $y = $T + $PH - (($lvl - $vmin2) / ($vmax2 - $vmin2) * $PH)
+                        #silent $ptsx.append($x)
+                        #silent $ptsy.append($y)
+                      #except
+                        #pass
+                      #end try
+                    #end for
+                    #if len($ptsx) > 1
+                      #set $path = 'M %.1f %.1f' % ($ptsx[0], $ptsy[0])
+                      #for $i in range(len($ptsx) - 1)
+                        #set $x0 = $ptsx[$i]
+                        #set $y0 = $ptsy[$i]
+                        #set $x1 = $ptsx[$i+1]
+                        #set $y1 = $ptsy[$i+1]
+                        #set $dx = ($x1 - $x0) * 0.5
+                        #set $cx1 = $x0 + $dx
+                        #set $cy1 = $y0
+                        #set $cx2 = $x1 - $dx
+                        #set $cy2 = $y1
+                        #set $path = $path + (' C %.1f %.1f, %.1f %.1f, %.1f %.1f' % ($cx1, $cy1, $cx2, $cy2, $x1, $y1))
+                      #end for
+                      <path d="$path" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round" />
+                    #end if
+
+                    ## now line
+                    #set $nowx = $L + (($now_ts - $tmin) / ($tmax - $tmin) * $PW)
+                    #set $y2line = $T + $PH
+                    #set $ynowlabel = $T - 7
+                    #if $now_ts >= $tmin and $now_ts <= $tmax
+                      #set $nowx_s = "%.1f" % $nowx
+                      #set $y2line_s = "%.1f" % $y2line
+                      #set $ynowlabel_s = "%.1f" % $ynowlabel
+                      <line x1="$nowx_s" y1="$T" x2="$nowx_s" y2="$y2line_s" stroke="#d35c5c" stroke-width="1.5" stroke-dasharray="5 4" id="events-now-line" />
+                      <text x="$nowx_s" y="$ynowlabel_s" text-anchor="middle" font-size="10" fill="#d35c5c" id="events-now-label">Now</text>
+                    #else
+                      #set $nowx_s = "%.1f" % $nowx
+                      #set $y2line_s = "%.1f" % $y2line
+                      #set $ynowlabel_s = "%.1f" % $ynowlabel
+                      <line x1="$nowx_s" y1="$T" x2="$nowx_s" y2="$y2line_s" stroke="#d35c5c" stroke-width="1.5" stroke-dasharray="5 4" id="events-now-line" style="display:none" />
+                      <text x="$nowx_s" y="$ynowlabel_s" text-anchor="middle" font-size="10" fill="#d35c5c" id="events-now-label" style="display:none">Now</text>
+                    #end if
+
+                    ## points + labels
+                    #for $e in $evs
+                      #try
+                        #set $lvl = float($e.level.raw)
+                        #set $ets = float($e.dateTime.raw)
+                        #set $x = $L + (($ets - $tmin) / ($tmax - $tmin) * $PW)
+                        #set $y = $T + $PH - (($lvl - $vmin2) / ($vmax2 - $vmin2) * $PH)
+                        #set $x_s = "%.1f" % $x
+                        #set $y_s = "%.1f" % $y
+                        #set $is_high = str($e.eventType).lower().find('high') >= 0
+                        #if $is_high
+                          #set $dot = 'var(--accent-warm)'
+                          #set $ly = $y - 12
+                          #set $ty = $y - 24
+                        #else
+                          #set $dot = 'var(--accent)'
+                          #set $ly = $y + 20
+                          #set $ty = $y + 32
+                        #end if
+                        #set $ly_s = "%.1f" % $ly
+                        #set $ty_s = "%.1f" % $ty
+                        <circle cx="$x_s" cy="$y_s" r="4" fill="$dot" />
+                        <text x="$x_s" y="$ly_s" text-anchor="middle" font-size="11" font-weight="700" fill="var(--text)">$e.level</text>
+                        <text x="$x_s" y="$ty_s" text-anchor="middle" font-size="10" fill="var(--muted)">$e.dateTime.format('%a %-I:%M %p')</text>
+                      #except
+                        #pass
+                      #end try
+                    #end for
+
+                    ## x-axis baseline labels by day
+                    #set $last_day = ''
+                    #for $e in $evs
+                      #try
+                        #set $ets = float($e.dateTime.raw)
+                        #set $dlabel = $e.dateTime.format('%a %m/%d')
+                        #if $dlabel != $last_day
+                          #set $x = $L + (($ets - $tmin) / ($tmax - $tmin) * $PW)
+                          #set $x_s = "%.1f" % $x
+                          #set $by = $H - 6
+                          <text x="$x_s" y="$by" text-anchor="middle" font-size="10" fill="var(--muted-2)">$dlabel</text>
+                          #set $last_day = $dlabel
+                        #end if
+                      #except
+                        #pass
+                      #end try
+                    #end for
+                  </svg>
+                </div>
+              #else
+                <p class="muted">Not enough tide event data to draw a graph.</p>
+              #end if
+            #else
+              <p class="muted">Not enough tide event data to draw a graph.</p>
+            #end if
+          #else
+            <p class="muted">No tide events available.</p>
+          #end if
+          <p class="card-footnote muted">Upcoming high/low events plotted from <code>weewx-xtide</code> predictions. The red dashed "Now" line updates automatically in your browser (every minute) and on page/report refresh.</p>
+        </section>
+
+      #else
+        <section class="card">
+          <div class="card-header">
+            <h2 class="card-title">Tide data unavailable</h2>
+          </div>
+          <p class="muted">No tide data is available yet. This page reads tide predictions from <code>weewx-xtide</code>.</p>
+          <ul class="checklist">
+            <li>Install <code>weewx-xtide</code> and the XTide binaries/harmonics data on the Ubuntu server.</li>
+            <li>Configure <code>[XTide]</code> in <code>weewx.conf</code> with <code>location = "Seavey Island, Portsmouth Harbor, New Hampshire"</code> (and set <code>prog</code> if needed, e.g. <code>/usr/local/bin/tide</code>).</li>
+            <li>Add <code>user.xtide.XTideVariables</code> to the skin search list (already set in this skin).</li>
+            <li>Restart WeeWX and wait for the next report cycle.</li>
+          </ul>
+          <p class="muted">Verify the location string with the <code>tide</code> command on the server.</p>
+        </section>
+      #end if
+    </div>
+  </main>
+
+  #set $evparts = []
+  #for $e in $xt_events
+    #try
+      #set $ets = int($e.dateTime.raw)
+      #set $elvl = float($e.level.raw)
+      #set $ehigh = 1 if str($e.eventType).lower().find('high') >= 0 else 0
+      #silent $evparts.append('{"ts":%d,"level":%.4f,"high":%d}' % ($ets, $elvl, $ehigh))
+    #except
+      #pass
+    #end try
+  #end for
+  <script id="AI-Cards-tide-events" type="application/json">[#echo ','.join($evparts) #]</script>
+  <script>
+  (function(){
+    var eventsEl = document.getElementById('AI-Cards-tide-events');
+    var tideEvents = [];
+    if (eventsEl) {
+      try { tideEvents = JSON.parse(eventsEl.textContent || eventsEl.innerText || '[]') || []; } catch(e) { tideEvents = []; }
+    }
+
+    function fmtTime(ts) {
+      try {
+        var d = new Date(ts * 1000);
+        return d.toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
+      } catch(e) { return ''; }
+    }
+
+    function computeCurrent() {
+      // Estimate from adjacent high/low events using cosine interpolation.
+      if (tideEvents && tideEvents.length >= 2) {
+        var now2 = Date.now() / 1000;
+        tideEvents.sort(function(a,b){ return a.ts - b.ts; });
+        for (var j = 0; j < tideEvents.length - 1; j++) {
+          var a = tideEvents[j], b = tideEvents[j+1];
+          if (now2 >= a.ts && now2 <= b.ts) {
+            var p = (now2 - a.ts) / (b.ts - a.ts);
+            var k = (1 - Math.cos(Math.PI * p)) / 2; // 0..1 smooth
+            var v2 = a.level + (b.level - a.level) * k;
+            var rising2 = b.level > a.level;
+            return {value: v2, rising: rising2, now: now2, source: 'events'};
+          }
+        }
+      }
+      return null;
+    }
+
+    function inferUnit() {
+      // Infer from a displayed tide height (e.g. "5.23 ft")
+      var candidates = [];
+      var next = document.querySelectorAll('.tide-next-height');
+      for (var i = 0; i < next.length; i++) candidates.push(next[i].textContent || '');
+      var cells = document.querySelectorAll('.tide-table td:last-child');
+      for (var j = 0; j < cells.length; j++) candidates.push(cells[j].textContent || '');
+      for (var k = 0; k < candidates.length; k++) {
+        var t = String(candidates[k]).replace(/\s+/g, ' ').trim();
+        var m = t.match(/-?\d+(?:\.\d+)?\s*([A-Za-z][A-Za-z/%^0-9]*)\s*$/);
+        if (m && m[1]) return ' ' + m[1].trim();
+      }
+      return '';
+    }
+
+    function updateCurrent() {
+      var levelEl = document.getElementById('tide-current-level');
+      var dirEl = document.getElementById('tide-current-dir');
+      var timeEl = document.getElementById('tide-current-time');
+      var cur = computeCurrent();
+      if (!cur) {
+        if (levelEl) levelEl.textContent = 'N/A';
+        if (dirEl) dirEl.textContent = 'Unavailable';
+        if (timeEl) timeEl.textContent = 'Current tide estimate unavailable';
+        return;
+      }
+      var unit = inferUnit();
+      if (levelEl) levelEl.textContent = cur.value.toFixed(2) + unit;
+      if (dirEl) dirEl.textContent = cur.rising ? 'Rising' : 'Falling';
+      if (timeEl) {
+        var suffix = (cur.source === 'events') ? ' (estimated from tide events)' : '';
+        timeEl.textContent = 'As of ' + fmtTime(cur.now) + suffix;
+      }
+    }
+
+    function updateEventsNowLine() {
+      // Update the "Upcoming tide events" graph now-line (if present)
+      var line = document.getElementById('events-now-line');
+      var label = document.getElementById('events-now-label');
+      var svg = line ? line.closest('svg') : (label ? label.closest('svg') : null);
+      if (!svg || !line) return;
+      // Use data attributes if present
+      var tmin = parseFloat(svg.getAttribute('data-tmin'));
+      var tmax = parseFloat(svg.getAttribute('data-tmax'));
+      var l = parseFloat(svg.getAttribute('data-l'));
+      var pw = parseFloat(svg.getAttribute('data-pw'));
+      if (!isFinite(tmin) || !isFinite(tmax) || !isFinite(l) || !isFinite(pw) || tmax <= tmin) return;
+      var now = Date.now() / 1000;
+      var x = l + ((now - tmin) / (tmax - tmin)) * pw;
+      var visible = now >= tmin && now <= tmax;
+      line.setAttribute('x1', x.toFixed(1));
+      line.setAttribute('x2', x.toFixed(1));
+      line.style.display = visible ? '' : 'none';
+      if (label) {
+        label.setAttribute('x', x.toFixed(1));
+        label.style.display = visible ? '' : 'none';
+      }
+    }
+
+    function tick() {
+      updateCurrent();
+      updateEventsNowLine();
+    }
+
+    tick();
+    // Update regularly; this keeps the "now" line/current level moving between report refreshes.
+    setInterval(tick, 60000);
+  })();
+  </script>
+
+  #include "includes/footer.inc"
+</body>
+</html>

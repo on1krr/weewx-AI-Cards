@@ -1,0 +1,335 @@
+#errorCatcher Echo
+#encoding UTF-8
+## 7-day forecast page (National Weather Service via weewx-nws)
+## Period text, drawn icons and value formatting come from the extension's
+## own tags/helpers; the surrounding cards, tiles and bars keep the AI-Cards design.
+#import time
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  #include "includes/head.inc"
+  <title>$Extras.station_name &mdash; 7 Day Forecast</title>
+  <meta name="description" content="National Weather Service 7-day forecast for $station.location.">
+</head>
+<body>
+  #set global $active_nav = 'forecast'
+  #include "includes/header.inc"
+
+  <main class="page">
+    <div class="page-inner">
+
+      ## One fetch feeds every card on this page.
+      #set $periods = []
+      #set $all_days = []
+      #if $varExists('nwsforecast')
+        #try
+          #set $periods = $nwsforecast.twelve_hour_forecasts()
+        #except
+          #set $periods = []
+        #end try
+        #if len($periods) > 0
+          #try
+            #set $all_days = $nwsforecast.days($periods)
+          #except
+            #set $all_days = []
+          #end try
+        #end if
+      #end if
+      #set $days = $all_days[:7]
+      #set $cur = None
+      #if len($periods) > 0
+        #set $cur = $periods[0]
+      #end if
+
+      ## week_range()'s (0, 1) is a placeholder on an empty feed; only use it
+      ## when there is something to measure.
+      #set $tmin_all = 0.0
+      #set $tmax_all = 1.0
+      #if len($days) > 0
+        #try
+          #set $tr = $nwsforecast.week_range($days)
+          #set $tmin_all = $tr[0]
+          #set $tmax_all = $tr[1]
+        #except
+          #set $tmin_all = 0.0
+          #set $tmax_all = 1.0
+        #end try
+      #end if
+      #set $span = $tmax_all - $tmin_all
+      #if $span <= 0
+        #set $span = 1.0
+      #end if
+
+      <section class="page-hero">
+        <p class="eyebrow">National Weather Service &middot; $Extras.nws_lid_desc</p>
+        <h1 class="page-title">7 Day Forecast</h1>
+        <p class="page-subtitle">$station.location</p>
+        <div class="page-kicker">
+          <span class="issued-pill">
+            Issued
+            #if $cur
+              $cur.generatedTime
+            #else
+              unavailable
+            #end if
+          </span>
+          <span>Source: <strong>weewx-nws (NWS)</strong></span>
+        </div>
+      </section>
+
+      #include "includes/forecast_pills.inc"
+
+      #if $days
+        <section class="card">
+          <div class="card-header">
+            <h2 class="card-title">Right now</h2>
+            <div class="card-meta">NWS period in effect</div>
+          </div>
+          <div class="forecast-now">
+            #if $cur
+              <div class="forecast-now-name">
+                $nwsforecast.icon($cur.iconUrl, 'wxi forecast-now-icon')
+                $nwsskin.esc($cur.name)
+              </div>
+              <p class="forecast-now-text">$nwsskin.esc($cur.detailedForecast)</p>
+              <div class="wk-hero-stats" style="margin-top:12px;">
+                <div class="hero-stat">
+                  <div class="label">Today, observed</div>
+                  <div class="value"><b class="hi">$nwsskin.num_cell($day.outTemp.max)</b>
+                    / <b class="lo">$nwsskin.num_cell($day.outTemp.min)</b></div>
+                  <div class="sub">From this station's archive</div>
+                </div>
+                <div class="hero-stat">
+                  <div class="label">Chance of rain</div>
+                  <div class="value">$nwsskin.num_cell($cur.pop, '%')</div>
+                  <div class="sub">NWS probability for this period</div>
+                </div>
+                <div class="hero-stat">
+                  <div class="label">Wind</div>
+                  <div class="value wind-chip">$nwsskin.wind_text($cur, $unit.label.windSpeed)</div>
+                  <div class="sub">Forecast speed and direction</div>
+                </div>
+              </div>
+            #else
+              <p class="muted">The NWS forecast feed has not been read yet, or the last several polls failed.</p>
+            #end if
+          </div>
+        </section>
+      #end if
+
+      #if len($days) > 0
+        <section class="wk-hero-grid">
+          <article class="card">
+            <div class="card-header">
+              <h2 class="card-title">The week ahead</h2>
+              <div class="card-meta">Daily outlook from NWS periods</div>
+            </div>
+
+            <div class="wk-tiles">
+              #for $d in $days
+                #set $dp = $d.day
+                #set $fp = None
+                #if len($d.group) > 0
+                  #set $fp = $d.group[0]
+                #end if
+                #set $wp = $dp if $dp else $fp
+                <div class="wk-tile">
+                  <div class="wk-name">$d.label <span class="muted">$d.datestr</span></div>
+                  <div class="wk-icon">
+                    #if $wp and $wp.iconUrl
+                      $nwsforecast.icon($wp.iconUrl, 'wxi')
+                    #end if
+                    <div class="wk-cloud">
+                      #if $wp and $wp.shortForecast
+                        $nwsskin.esc($wp.shortForecast)
+                      #else
+                        &mdash;
+                      #end if
+                    </div>
+                  </div>
+                  <div class="wk-temps">
+                    <span class="hi">#if $d.hi is not None#$nwsskin.degrees($d.hi)#else#&mdash;#end if#</span>
+                    <span class="sep">/</span>
+                    <span class="lo">#if $d.lo is not None#$nwsskin.degrees($d.lo)#else#&mdash;#end if#</span>
+                  </div>
+                  <div class="wk-pop">
+                    #if $wp
+                      $nwsskin.pop_cell($wp)
+                    #end if
+                  </div>
+                </div>
+              #end for
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-header">
+              <h2 class="card-title">This week at a glance</h2>
+              <div class="card-meta">Derived from NWS forecast periods</div>
+            </div>
+
+            #set $max_pop = None
+            #set $max_pop_p = None
+            #set $max_wind = None
+            #set $max_wind_p = None
+            #set $tmax_p = None
+            #set $tmin_p = None
+            #for $d in $days
+              #for $p in $d.group
+                #if $p.outTemp and $p.outTemp.raw is not None
+                  #if $tmax_p is None or $p.outTemp.raw > $tmax_p.outTemp.raw
+                    #set $tmax_p = $p
+                  #end if
+                  #if $tmin_p is None or $p.outTemp.raw < $tmin_p.outTemp.raw
+                    #set $tmin_p = $p
+                  #end if
+                #end if
+                #if $p.pop and $p.pop.raw is not None
+                  #if $max_pop is None or $p.pop.raw > $max_pop
+                    #set $max_pop = $p.pop.raw
+                    #set $max_pop_p = $p
+                  #end if
+                #end if
+                #if $p.windSpeed and $p.windSpeed.raw is not None
+                  #if $max_wind is None or $p.windSpeed.raw > $max_wind
+                    #set $max_wind = $p.windSpeed.raw
+                    #set $max_wind_p = $p
+                  #end if
+                #end if
+              #end for
+            #end for
+
+            <div class="wk-hero-stats">
+              <div class="hero-stat">
+                <div class="label">Week high</div>
+                <div class="value">#if len($days) > 0#$nwsskin.degrees($tmax_all)#else#&mdash;#end if#</div>
+                <div class="sub">Highest forecast temperature</div>
+                #if $tmax_p and $tmax_p.startTime
+                  <div class="when">$tmax_p.startTime.format('%a %b %-d')</div>
+                #end if
+              </div>
+              <div class="hero-stat">
+                <div class="label">Week low</div>
+                <div class="value">#if len($days) > 0#$nwsskin.degrees($tmin_all)#else#&mdash;#end if#</div>
+                <div class="sub">Lowest forecast temperature</div>
+                #if $tmin_p and $tmin_p.startTime
+                  <div class="when">$tmin_p.startTime.format('%a %b %-d')</div>
+                #end if
+              </div>
+              <div class="hero-stat">
+                <div class="label">Max rain chance</div>
+                <div class="value">#if $max_pop is not None#$("%.0f" % $max_pop)%#else#&mdash;#end if#</div>
+                <div class="sub">Highest forecast PoP</div>
+                #if $max_pop_p and $max_pop_p.startTime
+                  <div class="when">$max_pop_p.startTime.format('%a %b %-d')</div>
+                #end if
+              </div>
+              <div class="hero-stat">
+                <div class="label">Peak wind</div>
+                <div class="value wind-chip">#if $max_wind_p#$nwsskin.wind_text($max_wind_p, $unit.label.windSpeed)#else#&mdash;#end if#</div>
+                <div class="sub">Strongest forecast period</div>
+                #if $max_wind_p and $max_wind_p.startTime
+                  <div class="when">$max_wind_p.startTime.format('%a %b %-d')</div>
+                #end if
+              </div>
+            </div>
+          </article>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <h2 class="card-title">Day by day</h2>
+            <div class="card-meta">NWS day and night period detail</div>
+          </div>
+
+          <div class="day-detail-list">
+            #for $d in $days
+              #set $hi = $d.hi
+              #set $lo = $d.lo
+              #set $left = 0
+              #set $width = 0
+              #if $hi is not None and $lo is not None
+                #set $left = (($lo - $tmin_all) / $span) * 100.0
+                #set $width = (($hi - $lo) / $span) * 100.0
+                #if $width < 2
+                  #set $width = 2
+                #end if
+              #end if
+
+              #set $dp = $d.day
+              #set $fp = None
+              #if len($d.group) > 0
+                #set $fp = $d.group[0]
+              #end if
+              #set $wp = $dp if $dp else $fp
+
+              <div class="day-detail">
+                <div>
+                  <div class="dd-day">$d.label</div>
+                  <div class="dd-date">$d.datestr</div>
+                </div>
+
+                <div class="dd-temps">
+                  <span class="lo">#if $lo is not None#$nwsskin.degrees($lo)#else#&mdash;#end if#</span><span class="sep">/</span><span class="hi">#if $hi is not None#$nwsskin.degrees($hi)#else#&mdash;#end if#</span>
+                  <div class="dd-bar" aria-hidden="true">
+                    #if $hi is not None and $lo is not None
+                    <span class="dd-bar-fill" style="left:$("%.1f" % $left)%;width:$("%.1f" % $width)%"></span>
+                    #end if
+                  </div>
+                </div>
+
+                <div class="dd-summary">
+                  #if $wp and $wp.iconUrl
+                    $nwsforecast.icon($wp.iconUrl, 'wxi dd-summary-icon')
+                  #end if
+                  <span class="dd-summary-text">
+                    #if $wp and $wp.shortForecast
+                      <strong>$nwsskin.esc($wp.shortForecast)</strong>
+                    #else
+                      <strong>Forecast unavailable</strong>
+                    #end if
+                  </span>
+                </div>
+
+                <div class="dd-meta">
+                  #for $p in $d.group
+                    #set $label = $nwsforecast.line_label($p)
+                    <div class="dd-line">
+                      #if $p.iconUrl
+                        $nwsforecast.icon($p.iconUrl, 'wxi dd-line-icon')
+                      #end if
+                      <span class="dd-pop-slot">$nwsskin.pop_cell($p)</span>
+                      <span class="dd-line-text">#if $label#<b>$nwsskin.esc($label) &middot;</b> #end if#$nwsskin.esc($p.detailedForecast)</span>
+                    </div>
+                  #end for
+                </div>
+
+                <div class="dd-wind wind-chip">
+                  #if $wp
+                    $nwsskin.wind_text($wp, $unit.label.windSpeed)
+                  #else
+                    <span class="muted">Wind not reported</span>
+                  #end if
+                </div>
+              </div>
+            #end for
+          </div>
+
+          <p class="card-footnote muted">Temperatures are the NWS high and low for each calendar day. A droplet marks a chance of measurable precipitation of 15% or more; blank means it is below the NWS reporting threshold. Wind is the forecast range and the direction it blows from.</p>
+        </section>
+      #else
+        <section class="card">
+          <div class="card-header">
+            <h2 class="card-title">Forecast unavailable</h2>
+          </div>
+          <p class="muted">No NWS forecast periods are available yet. Confirm <code>weewx-nws</code> is installed, the <code>[NWS]</code> section is configured, and the forecast database has completed at least one fetch.</p>
+          <p class="muted" style="margin-top:8px;">Also confirm <code>user.nws.NWSForecastVariables</code> and <code>user.nwsskin.NWSSkin</code> are in this skin's <code>search_list_extensions</code> (they are by default in this skin).</p>
+        </section>
+      #end if
+
+    </div>
+  </main>
+
+  #include "includes/footer.inc"
+</body>
+</html>

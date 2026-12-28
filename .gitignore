@@ -1,0 +1,16 @@
+# Test-only dependencies (downloaded on demand from PyPI) and Python caches
+tests/.test-deps/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Release archives (attach tarballs/zips to GitHub Releases instead of tracking in git)
+*.tar.gz
+*.zip
+
+# Local scratch / editor / OS files
+session-*.md
+.DS_Store
+*~
+.vscode/
+.idea/

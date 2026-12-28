@@ -1,0 +1,88 @@
+#errorCatcher Echo
+#encoding UTF-8
+## History Yearly Reports page (NOAA Standard Annual Weather Summary)
+#import time
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  #include "includes/head.inc"
+  <title>$Extras.station_name &mdash; History &middot; Yearly Reports</title>
+  <meta name="description" content="NOAA standard annual weather summary reports for $station.location.">
+</head>
+<body>
+  #set global $active_nav = 'yearly_reports'
+  #include "includes/header.inc"
+
+  <main class="page">
+    <div class="page-inner">
+      <section class="page-hero">
+        <p class="eyebrow">Station Archives &middot; Annual Summary</p>
+        <h1 class="page-title">Yearly Reports</h1>
+        <p class="page-subtitle">$station.location</p>
+        <div class="page-kicker">
+          <span>Source: <strong>Local Station Archives (WeeWX)</strong></span>
+        </div>
+      </section>
+
+      #include "includes/history_pills.inc"
+
+      ## Fetch generated NOAA annual reports dict for all available years
+      #set $noaa_year_reports = $ai_cards.get_noaa_year_reports_dict($station.location, $station.altitude, $station.latitude_f, $station.longitude_f)
+
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">NOAA Annual Summary</h2>
+          <div class="card-meta">Select year from archive history &middot; NOAA Annual Climatological Summary Format</div>
+        </div>
+
+        #if len($noaa_year_reports) > 0
+          <div class="noaa-controls" style="margin-top:14px; margin-bottom:14px; display:flex; align-items:center; gap:12px;">
+            <label for="noaa-year-select" style="font-weight:700; color:var(--text);">Select Year:</label>
+            <select id="noaa-year-select" class="noaa-select" style="appearance:none; border:1px solid var(--line-strong); background:var(--surface-alt); color:var(--text); padding:8px 14px; border-radius:8px; font:inherit; font-size:0.9rem; font-weight:700; cursor:pointer;">
+              #for $rpt in $noaa_year_reports
+                <option value="$rpt.key">$rpt.year</option>
+              #end for
+            </select>
+          </div>
+
+          #set $r_idx = 0
+          #for $rpt in $noaa_year_reports
+            <div class="noaa-report-pane#if $r_idx == 0# is-active#end if#" data-noaa-year-pane="$rpt.key" style="display:#if $r_idx == 0#block#else#none#end if#;">
+              <div class="noaa-report-wrap">
+                <pre class="noaa-report-pre" style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace; font-size: 0.88rem; line-height: 1.4; color: var(--text); background: var(--surface-alt); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; overflow-x: auto; white-space: pre; -webkit-overflow-scrolling: touch;">$nwsskin.esc($rpt.text)</pre>
+              </div>
+            </div>
+            #set $r_idx = $r_idx + 1
+          #end for
+        #else
+          <p class="muted">No yearly archive records available to generate NOAA annual report.</p>
+        #end if
+
+        <p class="card-footnote muted">Generated directly from local WeeWX archive records using configured station location (<code>$station.location</code>), elevation (<code>$station.altitude</code>), latitude (<code>$station.latitude_f</code>), and longitude (<code>$station.longitude_f</code>).</p>
+      </section>
+    </div>
+  </main>
+
+  <script>
+  (function(){
+    var select = document.getElementById('noaa-year-select');
+    var panes = document.querySelectorAll('[data-noaa-year-pane]');
+    if (!select || !panes.length) return;
+
+    function show(key) {
+      for (var i = 0; i < panes.length; i++) {
+        panes[i].style.display = (panes[i].getAttribute('data-noaa-year-pane') === key) ? 'block' : 'none';
+      }
+    }
+
+    select.addEventListener('change', function() {
+      show(this.value);
+    });
+
+    show(select.value);
+  })();
+  </script>
+
+  #include "includes/footer.inc"
+</body>
+</html>

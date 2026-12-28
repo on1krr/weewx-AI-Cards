@@ -1,0 +1,79 @@
+#errorCatcher Echo
+#encoding UTF-8
+## Celestial: Today (sky events, Sun & Moon, bodies above the horizon)
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  #include "includes/head.inc"
+  <title>$Extras.station_name &mdash; Celestial</title>
+  <meta name="description" content="Tonight's sky, Sun and Moon times, and visible bodies for $station.location.">
+</head>
+<body>
+  #set global $active_nav = 'celestial'
+  #set global $celestial_tab = 'today'
+  #include "includes/header.inc"
+
+  <main class="page">
+    <div class="page-inner">
+      <section class="page-hero">
+        <p class="eyebrow">Celestial &middot; Tonight over $station.location</p>
+        <h1 class="page-title">Celestial</h1>
+        <p class="page-subtitle">What is happening in the sky above Nab Lake, from sunrise to deep twilight</p>
+        <div class="page-kicker">
+          <span class="issued-pill">Station sky: <strong>$station.latitude_f, $station.longitude_f</strong></span>
+          <span>Source: <strong>WeeWX Almanac (weewx-skyfield)</strong></span>
+        </div>
+      </section>
+
+      #include "includes/celestial_pills.inc"
+
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Upcoming sky events</h2>
+          <div class="card-meta">Countdowns update live</div>
+        </div>
+        <div class="cel-chips" id="cel-chips">
+          <p class="muted">Calculating upcoming sky events&hellip;</p>
+        </div>
+      </section>
+
+      <section class="grid grid-celestial-top">
+        <article class="card">
+          <div class="card-header">
+            <h2 class="card-title">Sun &amp; Moon today</h2>
+            <div class="card-meta">$current.dateTime.format('%A, %b %d')</div>
+          </div>
+          <div class="cel-sunmoon" id="cel-sunmoon">
+            <p class="muted">Loading almanac times&hellip;</p>
+          </div>
+          <p class="card-footnote muted">Rise, set, and twilight times are computed for this station's latitude and longitude.</p>
+        </article>
+        <article class="card">
+          <div class="card-header">
+            <h2 class="card-title">Next meteor shower</h2>
+            <div class="card-meta">Radiant &amp; peak</div>
+          </div>
+          <div id="cel-shower">
+            <p class="muted">Loading meteor shower data&hellip;</p>
+          </div>
+        </article>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Above the horizon now</h2>
+          <div class="card-meta">Sun, Moon, planets &amp; configured satellites</div>
+        </div>
+        <div class="cel-table-wrap" id="cel-bodies">
+          <p class="muted">Loading body positions&hellip;</p>
+        </div>
+        <p class="card-footnote muted">Altitude and azimuth are topocentric for $station.latitude_f, $station.longitude_f. Use the pages above for the analemma, lunar month, solar system, star dome, and satellite passes.</p>
+      </section>
+    </div>
+  </main>
+
+  <script id="AI-Cards-celestial-data" type="application/json">$ai_cards.celestial_json('today', $almanac, $station.latitude_f, $station.longitude_f)</script>
+  <script src="js/celestial.js?v=$Extras.version"></script>
+  #include "includes/footer.inc"
+</body>
+</html>

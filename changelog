@@ -1,0 +1,15 @@
+0.3.4
+- Added separate Solar (W/m²) and UV Index chart panels with independent scales and crosshair hover readouts on all history pages.
+- Implemented dynamic full-archive year and month range selectors for monthly and yearly NOAA summary reports.
+- Removed hourly detail toggle table from hourly forecast; shaded nighttime hours using station-coordinate sunrise/sunset.
+- Fixed NOAA monthly summary column/header alignment with a shared column layout.
+- Cached completed NOAA months/years for process lifetime, fetched archive data in 1 query per month/year instead of per day/month, and limited monthly.html/yearly.html regeneration to once per clock hour on daemon cycles (weectl report run still bypasses).
+- Reworked yearly.html as a three-table NOAA Annual Climatological Summary (Temperature, Precipitation, Wind Speed) with daily degree days, threshold/rain-day counts, vector-mean wind direction, and strict shared column-spec alignment; fixed SSE compass label typo.
+- Synced skin assets and bumped version.
+
+0.3.3
+- Renamed skin and extension to AI-Cards; no references to the previous name remain.
+- Added install.py for weectl extension install; author: Joe Greco.
+- Widened the "The week ahead" card and its seven sub-cards so long weekday names (Wednesday) fit.
+- Added regional (NORTHEAST) and CONUS radar loop cards via Extras.nws_regional_radar_url.
+- Cached NOAA summaries and downsampled history_year archive queries for faster reports.
